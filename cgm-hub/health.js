@@ -8,7 +8,7 @@
   if (!C) return;
   const { $, el, MIN, HOUR, DAY } = C;
   const SYNC_KEY = 'cgmhub.healthSync.v1';
-  const RELEASE_URL = 'https://github.com/HDixon67/cgm-remote-monitor/releases/tag/android-latest';
+  const RELEASE_URL = 'https://github.com/HDixon67/glyco-quest/releases/tag/android-latest';
 
   const cap = window.Capacitor;
   const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
@@ -292,7 +292,7 @@
       box.appendChild(el('p', null, 'To sync steps, heart rate, sleep and workouts from Samsung Health / your Galaxy Watch, install the Glyco Quest Android app (free, no Play Store):'));
       const a = el('a', 'btn primary', '⬇️ Get the Android app'); a.href = RELEASE_URL; a.target = '_blank'; a.rel = 'noopener';
       box.appendChild(a);
-      box.appendChild(el('p', 'muted small', 'Open the link on your phone, download cgm-hub.apk and open it. Allow your browser to install apps if Android asks.'));
+      box.appendChild(el('p', 'muted small', 'Open the link on your phone, download glyco-quest.apk and open it. Allow your browser to install apps if Android asks.'));
       return;
     }
     let status = 'not_installed';

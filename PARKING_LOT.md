@@ -46,6 +46,6 @@ One Anthropic API key covers all of these. Haiku keeps it about $2/month or less
 
 ## Own repo move (Dec 13)
 - [x] App moved to HDixon67/glyco-quest with its history (cgm-hub, cgm-hub-android, app tests, notes)
-- [ ] Add the ANDROID_KEYSTORE_B64 secret to glyco-quest (same value as in cgm-remote-monitor, so updates install over the current app)
-- [ ] Point the Android app and links at hdixon67.github.io/glyco-quest, publish a new APK
+- [x] Brand-new Android app (io.github.hdixon67.glycoquest) pointing at hdixon67.github.io/glyco-quest, own signing key (encrypted in the repo, unlocked by the ANDROID_KEY_PASSWORD secret)
+- [ ] Install the new app, restore the backup, then uninstall the old app
 - [ ] Then remove the app files and its workflows from the cgm-remote-monitor fork (it stays only for the Nightscout server)

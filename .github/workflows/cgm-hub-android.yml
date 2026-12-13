@@ -1,4 +1,4 @@
-name: Build CGM Hub Android app
+name: Build Glyco Quest Android app
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: cgm-hub-android-${{ github.ref }}
+  group: glyco-quest-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -39,32 +39,49 @@ jobs:
         working-directory: cgm-hub-android/android
         run: ./gradlew --no-daemon assembleDebug
 
-      # master / manual: build with your personal signing key and publish
+      # master / manual: sign with your own key and publish.
+      # The key is kept in the repo ENCRYPTED (signing/release.keystore.enc). Only the
+      # ANDROID_KEY_PASSWORD secret, which you make up, can unlock it. The first run makes the key.
       - name: Signing key
         if: github.event_name != 'pull_request'
         env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KS" ]; then
-            echo "::warning::No ANDROID_KEYSTORE_B64 secret yet, so no APK was published. Add it in repo Settings → Secrets and variables → Actions. See cgm-hub-android/README.md"
+          if [ -z "$PW" ]; then
+            echo "::warning::No ANDROID_KEY_PASSWORD secret yet, so no app was published. Add it in repo Settings → Secrets and variables → Actions. See cgm-hub-android/README.md"
             exit 0
           fi
-          echo "$KS" | base64 -d > android/app/release.keystore
+          ENC=signing/release.keystore.enc
+          if [ ! -f "$ENC" ]; then
+            mkdir -p signing
+            keytool -genkeypair -noprompt -keystore android/app/release.keystore -storetype PKCS12 \
+              -alias cgmhub -keyalg RSA -keysize 4096 -validity 36500 \
+              -storepass "$PW" -keypass "$PW" -dname "CN=Glyco Quest"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:PW -in android/app/release.keystore -out "$ENC"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$ENC"
+            git commit -m "Add the encrypted Android signing key (made by the build)"
+            git push
+          else
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:PW -in "$ENC" -out android/app/release.keystore
+          fi
           echo "HAS_KS=true" >> "$GITHUB_ENV"
       - name: Build signed APK
         if: github.event_name != 'pull_request' && env.HAS_KS == 'true'
         working-directory: cgm-hub-android/android
         env:
           VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
       - name: Publish to the "android-latest" release
         if: github.event_name != 'pull_request' && env.HAS_KS == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk cgm-hub.apk
+          cp android/app/build/outputs/apk/release/app-release.apk glyco-quest.apk
           gh release view android-latest >/dev/null 2>&1 || \
-            gh release create android-latest --title "CGM Hub Android app" --latest=false \
-              --notes "Personal build of CGM Hub. On your phone, download cgm-hub.apk below and open it to install or update."
-          gh release upload android-latest cgm-hub.apk --clobber
+            gh release create android-latest --title "Glyco Quest Android app" --latest=false \
+              --notes "On your phone, download glyco-quest.apk below and open it to install or update."
+          gh release upload android-latest glyco-quest.apk --clobber
           rm -f android/app/release.keystore

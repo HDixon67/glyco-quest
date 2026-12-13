@@ -5,7 +5,7 @@ android {
     namespace = "io.github.hdixon67.cgmhub"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.github.hdixon67.cgmhub"
+        applicationId "io.github.hdixon67.glycoquest"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes the build number so every new APK installs over the old one
@@ -19,7 +19,7 @@ android {
         }
     }
     // Same key for every build, so updates install over the old version.
-    // CI writes the keystore from the ANDROID_KEYSTORE_B64 secret.
+    // CI unlocks the keystore (signing/release.keystore.enc) with the ANDROID_KEY_PASSWORD secret.
     signingConfigs {
         release {
             def ks = file(System.getenv("KEYSTORE_PATH") ?: "release.keystore")
