@@ -43,3 +43,9 @@ One Anthropic API key covers all of these. Haiku keeps it about $2/month or less
 - ✅ Old Dexcom `connect` settings removed; `librelinkup` paused
 - ✅ 🧾 Nutrition label photo reading (PR #62)
 - ✅ Food search backups when USDA / Open Food Facts are slow (PR #62)
+
+## Own repo move (Dec 13)
+- [x] App moved to HDixon67/glyco-quest with its history (cgm-hub, cgm-hub-android, app tests, notes)
+- [ ] Add the ANDROID_KEYSTORE_B64 secret to glyco-quest (same value as in cgm-remote-monitor, so updates install over the current app)
+- [ ] Point the Android app and links at hdixon67.github.io/glyco-quest, publish a new APK
+- [ ] Then remove the app files and its workflows from the cgm-remote-monitor fork (it stays only for the Nightscout server)

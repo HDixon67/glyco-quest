@@ -1,0 +1,11 @@
+{
+  "name": "glyco-quest",
+  "private": true,
+  "description": "Glyco Quest: a type 1 diabetes companion web app",
+  "scripts": {
+    "test": "mocha --timeout 120000 tests/cgmhub.*.test.js"
+  },
+  "devDependencies": {
+    "mocha": "^10.8.2"
+  }
+}

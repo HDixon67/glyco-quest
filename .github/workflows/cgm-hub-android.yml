@@ -46,18 +46,19 @@ jobs:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
           if [ -z "$KS" ]; then
-            echo "::error::Add the ANDROID_KEYSTORE_B64 secret first (repo Settings → Secrets and variables → Actions). See cgm-hub-android/README.md"
-            exit 1
+            echo "::warning::No ANDROID_KEYSTORE_B64 secret yet, so no APK was published. Add it in repo Settings → Secrets and variables → Actions. See cgm-hub-android/README.md"
+            exit 0
           fi
           echo "$KS" | base64 -d > android/app/release.keystore
+          echo "HAS_KS=true" >> "$GITHUB_ENV"
       - name: Build signed APK
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && env.HAS_KS == 'true'
         working-directory: cgm-hub-android/android
         env:
           VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-daemon assembleRelease
       - name: Publish to the "android-latest" release
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && env.HAS_KS == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
