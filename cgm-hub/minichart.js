@@ -36,6 +36,22 @@
       svg.appendChild(sv('rect', { x: x(opts.cut), y: padT, width: W - padR - x(opts.cut), height: H - padT - padB, class: 'mc-cut' }));
       svg.appendChild(sv('text', { x: x(opts.cut) + 3, y: padT + 9, class: 'mc-cut-t' }, 'not counted'));
     }
+    // optional overlay (e.g. how hard a dose is working): a shaded area on its own 0..1 scale, under the glucose line
+    if (opts.overlay && opts.overlay.pts && opts.overlay.pts.length) {
+      const ov = opts.overlay.pts.filter((p) => p.t >= a && p.t <= b);
+      const base = H - padB, top = padT + (H - padT - padB) * 0.35;
+      const oy = (v) => base - Math.max(0, Math.min(1, v)) * (base - top);
+      if (ov.length > 1) {
+        let od = 'M' + x(ov[0].t).toFixed(1) + ' ' + oy(ov[0].v).toFixed(1);
+        for (const p of ov.slice(1)) od += ' L' + x(p.t).toFixed(1) + ' ' + oy(p.v).toFixed(1);
+        svg.appendChild(sv('path', { d: od + ` L${x(ov[ov.length - 1].t).toFixed(1)} ${base} L${x(ov[0].t).toFixed(1)} ${base}Z`, class: 'mc-ov-fill' }));
+        svg.appendChild(sv('path', { d: od, class: 'mc-ov-line' }));
+      }
+    }
+    if (opts.now && opts.now > a && opts.now < b) {
+      svg.appendChild(sv('line', { x1: x(opts.now), x2: x(opts.now), y1: padT, y2: H - padB, class: 'mc-now' }));
+      svg.appendChild(sv('text', { x: Math.min(W - padR - 20, x(opts.now) + 3), y: padT + 9, class: 'mc-cut-t' }, 'now'));
+    }
     // the line (broken across gaps > 15 min), with lows / highs coloured
     let d = '', prev = null;
     for (const p of pts) { d += (prev && p.t - prev.t <= 15 * MIN ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.mg).toFixed(1); prev = p; }
