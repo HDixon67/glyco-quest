@@ -177,6 +177,60 @@
     }
     return s;
   }
+  // ---------- what your glucose actually did after this log ----------
+  // kind: 'meal' (peak matters), 'corr' (lowest point matters) or 'treat' (a low treatment: the first hour)
+  function glucoseAfter (c, t, kind) {
+    const LC = window.CGMHubLogCurve;
+    if (!LC) return;
+    const now = Date.now();
+    const treat = kind === 'treat';
+    const hours = treat ? 2 : 4;
+    const offsets = treat ? [15, 30, 60] : [60, 120, 180];
+    const ents = (C.allEntries && C.allEntries.length ? C.allEntries : C.entries) || [];
+    const others = (C.treatments || []).filter((o) => o !== t && o._id !== t._id && (o.carbs > 0 || (o.insulin > 0 && !C.isBasal(o))));
+    const r = LC.after(ents, t.t, { now, hours, offsets, others });
+    const wrap = el('div', 'lc-wrap');
+    wrap.appendChild(el('div', 'hs-sub', '📈 What your glucose did'));
+    if (!r.pts.length) {
+      wrap.appendChild(el('p', 'muted small', t.t < now - 14 * DAY ? 'Readings older than 14 days aren’t kept on the phone.' : 'No glucose readings around this time.'));
+      c.appendChild(wrap);
+      return;
+    }
+    const strip = el('div', 'ft-tl lc-tl');
+    strip.setAttribute('aria-label', 'Glucose after this log');
+    const fmtD = (d) => (d == null ? '' : Math.abs(d) < 3 ? '±0' : (d > 0 ? '+' : '−') + C.fmtBG(Math.abs(d)));
+    const cell = (label, value, cls, sub) => {
+      const d = el('div', 'tl-cell' + (cls ? ' ' + cls : ''));
+      d.appendChild(el('small', null, label)); d.appendChild(el('b', null, value)); d.appendChild(el('i', null, sub || ''));
+      strip.appendChild(d);
+    };
+    cell('Start', r.start ? C.fmtBG(r.start.mg) : '–', r.start ? 'bg-' + C.statusOf(r.start.mg) : 'tl-none', at(t.t));
+    for (const x of r.cells) {
+      const lab = x.m >= 60 ? (x.m / 60) + ' h' : x.m + ' min';
+      if (x.wait) cell(lab, '…', 'tl-wait', at(x.at));
+      else if (!x.r) cell(lab, '–', 'tl-none', 'no reading');
+      else cell(lab, C.fmtBG(x.r.mg) + (x.muddied ? '*' : ''), 'bg-' + C.statusOf(x.r.mg), fmtD(LC.change(r, x.r)));
+    }
+    const key = kind === 'corr' ? r.low : r.peak;
+    const keyLab = kind === 'corr' ? '⬇️ Lowest' : '⬆️ Peak';
+    cell(keyLab, key ? C.fmtBG(key.mg) : '–', key ? 'bg-' + C.statusOf(key.mg) : 'tl-none', key ? C.durText(key.t - t.t) + ' after' : '');
+    wrap.appendChild(strip);
+    if (window.CGMHubMini) {
+      const b = Math.min(r.end, Math.max(now, t.t + HOUR));
+      wrap.appendChild(window.CGMHubMini.chart(ents, C.treatments || [], t.t - 30 * MIN, b, { h: 150, mark: t.t, cut: r.cutAt || undefined }));
+    }
+    // one plain sentence
+    const bits = [];
+    if (key && r.start) {
+      const d = key.mg - r.start.mg;
+      if (kind === 'corr') bits.push(d < -3 ? 'Came down ' + C.fmtBG(-d) + ' to ' + C.fmtBG(key.mg) + ', lowest about ' + C.durText(key.t - t.t) + ' after.' : 'Didn’t come down yet (lowest ' + C.fmtBG(key.mg) + ').');
+      else bits.push(d > 3 ? 'Rose ' + C.fmtBG(d) + ' to a peak of ' + C.fmtBG(key.mg) + ' about ' + C.durText(key.t - t.t) + ' after.' : 'Barely rose (peak ' + C.fmtBG(key.mg) + ').');
+    }
+    if (r.cutAt) bits.push('* More food or insulin at ' + at(r.cutAt) + ', so after that it’s not just this log.');
+    if (!r.done) bits.push('Still filling in until ' + at(r.end) + '.');
+    if (bits.length) wrap.appendChild(el('p', 'muted small lc-note', bits.join(' ')));
+    c.appendChild(wrap);
+  }
   function bolus (e) {
     const t = e.t, raw = t.raw || {};
     const dia = Number(C.S.dia) || 4;
@@ -198,6 +252,8 @@
         c.appendChild(line('🎯 Correction' + (raw.calcGlucose ? ' from ' + raw.calcGlucose + ' ' + C.unitLabel() : '') + (isf ? ' · ISF ' + isf.v : '')));
       }
       if (raw.doseReason) c.appendChild(line(String(raw.doseReason), 'muted small'));
+      const withFood = carbs || C.treatments.some((f) => f !== t && f.carbs > 0 && Math.abs(f.t - t.t) <= 45 * MIN);
+      glucoseAfter(c, t, withFood ? 'meal' : 'corr');
       const peakM = 75 * dia / 3;
       const p0 = t.t + (peakM - 30) * MIN, p1 = t.t + (peakM + 30) * MIN;
       c.appendChild(line('🕒 ' + at(p0) + ' – ' + at(p1) + ' · peak action window'));
@@ -244,6 +300,7 @@
       } else if (!treat) {
         c.appendChild(el('p', 'muted small', 'Log food from the Food search to see fibre and protein here, plus whether it’s a fast- or slow-curve meal.'));
       }
+      glucoseAfter(c, t, treat ? 'treat' : 'meal');
       actions(c, t);
     }, treat ? 'hs-treat' : 'hs-carb');
   }

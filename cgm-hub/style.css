@@ -1962,3 +1962,9 @@ div.ix-rank-row { cursor: default; }
 /* Back up & restore */
 .bk-box { display: block; width: 100%; box-sizing: border-box; margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--card-2); color: var(--text); font: .8rem/1.35 ui-monospace, monospace; resize: vertical; word-break: break-all; }
+
+/* food / insulin cards: what glucose did after */
+.lc-wrap { margin: 10px 0 4px; }
+.lc-wrap .mini-chart { margin-top: 4px; }
+.lc-tl { grid-template-columns: repeat(5, 1fr); }
+.lc-note { margin: 6px 0 0; }
