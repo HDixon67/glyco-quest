@@ -156,30 +156,9 @@
         try { await C.apiDeleteTreatment(t._id); toast('🗑️ Deleted'); close(); C.refresh(true); } catch (e) { toast('⚠️ ' + e.message); }
       })));
   }
-  function curve (t, dia) {
-    const W = 300, H = 70, pad = 4;
-    const iobOne = window.CGMHub && window.CGMHub.iobOne;
-    const s = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'hs-curve', role: 'img', 'aria-label': 'Active insulin curve' });
-    if (!iobOne) return s;
-    const total = dia * 60;
-    // activity = how fast insulin is being used = the drop in insulin on board
-    const act = (m) => Math.max(0, iobOne(1, m, dia) - iobOne(1, m + 5, dia));
-    let peak = 0; for (let m = 0; m <= total; m += 5) peak = Math.max(peak, act(m));
-    const X = (m) => pad + (m / total) * (W - 2 * pad), Y = (v) => H - pad - (peak ? v / peak : 0) * (H - 2 * pad - 8);
-    let d = 'M' + X(0) + ' ' + Y(0);
-    for (let m = 5; m <= total; m += 5) d += ' L' + X(m) + ' ' + Y(act(m));
-    s.appendChild(sv('path', { d: d + ` L${X(total)} ${H - pad} L${X(0)} ${H - pad}Z`, class: 'hs-curve-fill' }));
-    s.appendChild(sv('path', { d, class: 'hs-curve-line' }));
-    const nowM = (Date.now() - t.t) / MIN;
-    if (nowM >= 0 && nowM <= total) {
-      s.appendChild(sv('line', { x1: X(nowM), x2: X(nowM), y1: 4, y2: H - pad, class: 'hs-curve-now' }));
-      s.appendChild(sv('text', { x: Math.min(W - 24, X(nowM) + 4), y: 12, class: 'hs-curve-txt' }, 'now'));
-    }
-    return s;
-  }
   // ---------- what your glucose actually did after this log ----------
   // kind: 'meal' (peak matters), 'corr' (lowest point matters) or 'treat' (a low treatment: the first hour)
-  // how hard one dose is working, minute by minute, scaled 0..1 (same shape as the Active insulin curve)
+  // how hard one dose is working, minute by minute, scaled 0..1 (the + Insulin overlay on the glucose chart)
   function insulinWork (dose, dia) {
     const iobOne = window.CGMHub && window.CGMHub.iobOne;
     if (!iobOne || !dose) return null;
@@ -299,8 +278,6 @@
       const peakM = 75 * dia / 3;
       const p0 = t.t + (peakM - 30) * MIN, p1 = t.t + (peakM + 30) * MIN;
       c.appendChild(line('🕒 ' + at(p0) + ' – ' + at(p1) + ' · peak action window'));
-      c.appendChild(el('div', 'hs-sub', '📉 Active insulin curve'));
-      c.appendChild(curve(t, dia));
       const left = C.onBoard().items.find((i) => i.t === t);
       c.appendChild(line('On board until ~' + at(t.t + dia * HOUR) + (left && left.iob > 0.05 ? ' · ' + left.iob.toFixed(1) + 'u left now' : '')));
       c.appendChild(el('div', 'hs-tip', Date.now() < p1
