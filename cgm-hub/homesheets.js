@@ -179,7 +179,18 @@
   }
   // ---------- what your glucose actually did after this log ----------
   // kind: 'meal' (peak matters), 'corr' (lowest point matters) or 'treat' (a low treatment: the first hour)
-  function glucoseAfter (c, t, kind) {
+  // how hard one dose is working, minute by minute, scaled 0..1 (same shape as the Active insulin curve)
+  function insulinWork (dose, dia) {
+    const iobOne = window.CGMHub && window.CGMHub.iobOne;
+    if (!iobOne || !dose) return null;
+    const total = dia * 60, act = (m) => Math.max(0, iobOne(1, m, dia) - iobOne(1, m + 5, dia));
+    const raw = [];
+    for (let m = 0; m <= total; m += 5) raw.push({ t: dose.t + m * MIN, v: act(m) });
+    const peak = Math.max(...raw.map((p) => p.v));
+    return peak ? raw.map((p) => ({ t: p.t, v: p.v / peak })) : null;
+  }
+  const OV_KEY = 'gq.lc.overlay.v1';
+  function glucoseAfter (c, t, kind, dose) {
     const LC = window.CGMHubLogCurve;
     if (!LC) return;
     const now = Date.now();
@@ -216,8 +227,39 @@
     cell(keyLab, key ? C.fmtBG(key.mg) : '–', key ? 'bg-' + C.statusOf(key.mg) : 'tl-none', key ? C.durText(key.t - t.t) + ' after' : '');
     wrap.appendChild(strip);
     if (window.CGMHubMini) {
-      const b = Math.min(r.end, Math.max(now, t.t + HOUR));
-      wrap.appendChild(window.CGMHubMini.chart(ents, C.treatments || [], t.t - 30 * MIN, b, { h: 150, mark: t.t, cut: r.cutAt || undefined }));
+      const dia = Number(C.S.dia) || 4;
+      const work = insulinWork(dose, dia);
+      let on = false;
+      try { on = !!work && localStorage.getItem(OV_KEY) === '1'; } catch (e) { /* private mode */ }
+      const box = el('div', 'lc-chart');
+      const draw = () => {
+        box.textContent = '';
+        // with insulin on, show the whole window so you can see where it's still heading
+        const b = on ? Math.max(r.end, dose.t + dia * HOUR) : Math.min(r.end, Math.max(now, t.t + HOUR));
+        box.appendChild(window.CGMHubMini.chart(ents, C.treatments || [], t.t - 30 * MIN, b, {
+          h: 150, mark: t.t, cut: r.cutAt || undefined,
+          overlay: on ? { pts: work } : null, now: on ? now : undefined
+        }));
+        if (on) box.appendChild(el('div', 'mc-legend muted small', '🟦 Blue = how hard this ' + r1(dose.insulin) + 'u is working (peak = strongest) · line = your glucose'));
+      };
+      if (work) {
+        const seg = el('div', 'seg lc-seg');
+        seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Chart view');
+        for (const [v, lab] of [[false, 'Glucose'], [true, '+ Insulin']]) {
+          const bt = el('button', v === on ? 'on' : '', lab); bt.type = 'button';
+          bt.setAttribute('aria-pressed', String(v === on));
+          bt.addEventListener('click', () => {
+            on = v;
+            try { localStorage.setItem(OV_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
+            for (const x of seg.children) { const p = x === bt; x.classList.toggle('on', p); x.setAttribute('aria-pressed', String(p)); }
+            draw();
+          });
+          seg.appendChild(bt);
+        }
+        wrap.appendChild(seg);
+      }
+      draw();
+      wrap.appendChild(box);
     }
     // one plain sentence
     const bits = [];
@@ -227,7 +269,7 @@
       else bits.push(d > 3 ? 'Rose ' + C.fmtBG(d) + ' to a peak of ' + C.fmtBG(key.mg) + ' about ' + C.durText(key.t - t.t) + ' after.' : 'Barely rose (peak ' + C.fmtBG(key.mg) + ').');
     }
     if (r.cutAt) bits.push('* More food or insulin at ' + at(r.cutAt) + ', so after that it’s not just this log.');
-    if (!r.done) bits.push('Still filling in until ' + at(r.end) + '.');
+    if (!r.done) bits.push(('Still filling in until ' + at(r.end) + '.').replace(/\.\.$/, '.'));
     if (bits.length) wrap.appendChild(el('p', 'muted small lc-note', bits.join(' ')));
     c.appendChild(wrap);
   }
@@ -253,7 +295,7 @@
       }
       if (raw.doseReason) c.appendChild(line(String(raw.doseReason), 'muted small'));
       const withFood = carbs || C.treatments.some((f) => f !== t && f.carbs > 0 && Math.abs(f.t - t.t) <= 45 * MIN);
-      glucoseAfter(c, t, withFood ? 'meal' : 'corr');
+      glucoseAfter(c, t, withFood ? 'meal' : 'corr', t);
       const peakM = 75 * dia / 3;
       const p0 = t.t + (peakM - 30) * MIN, p1 = t.t + (peakM + 30) * MIN;
       c.appendChild(line('🕒 ' + at(p0) + ' – ' + at(p1) + ' · peak action window'));
@@ -300,7 +342,7 @@
       } else if (!treat) {
         c.appendChild(el('p', 'muted small', 'Log food from the Food search to see fibre and protein here, plus whether it’s a fast- or slow-curve meal.'));
       }
-      glucoseAfter(c, t, treat ? 'treat' : 'meal');
+      glucoseAfter(c, t, treat ? 'treat' : 'meal', t.insulin > 0 && !C.isBasal(t) ? t : bolusFor);
       actions(c, t);
     }, treat ? 'hs-treat' : 'hs-carb');
   }
