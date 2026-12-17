@@ -132,23 +132,52 @@
   const sameMed = (t, name) => t.kind === 'med' && String(t.medName || t.notes || '').toLowerCase().startsWith(name.toLowerCase());
   function takenToday (name) { return C.treatments.filter((t) => t.t >= startOfDay() && sameMed(t, name)).sort((a, b) => a.t - b.t); }
 
-  const pending = new Map(); // key -> {timer}
+  // Taps wait 4 s (for Undo) before saving. They're kept on the phone the whole time, so closing the app
+  // or Nightscout being down can't lose them: anything left is sent when the app hides, opens or refreshes.
+  const OUT_KEY = 'gq.medq.v1';
+  const outLoad = () => { try { const a = JSON.parse(localStorage.getItem(OUT_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const outSave = (a) => { try { localStorage.setItem(OUT_KEY, JSON.stringify(a)); } catch (e) { /* storage blocked */ } };
+  const todayKey = () => new Date().toDateString();
+  const pending = { has: (key) => outLoad().some((x) => x.key === key && x.day === todayKey()) };
+  let flushing = false, flushTimer = null;
+  async function flushMeds (force) {
+    if (flushing) return;
+    const now = Date.now();
+    const ready = outLoad().filter((x) => force || x.due <= now);
+    if (!ready.length) return;
+    flushing = true;
+    let sent = 0, err = null;
+    try {
+      for (const x of ready) {
+        try {
+          await C.apiPostTreatment(x.payload);
+          outSave(outLoad().filter((y) => y.id !== x.id)); sent++;
+        } catch (e) { err = e; break; }
+      }
+    } finally { flushing = false; }
+    if (err && !document.hidden) C.showMsg('med-msg', 'Saved on your phone. Will send when Nightscout answers (' + err.message + ').', 'warn');
+    if (sent && !document.hidden) { await C.refresh(false); }
+    if (!$('log-sheet').hidden) renderMeds();
+    renderStatus();
+  }
+  function scheduleFlush () { clearTimeout(flushTimer); flushTimer = setTimeout(() => flushMeds(false), 4100); }
   function commitLater (m, key) {
-    const timer = setTimeout(async () => {
-      pending.delete(key);
-      try {
-        await C.apiPostTreatment({
-          eventType: 'Medication', created_at: new Date().toISOString(), enteredBy: 'CGM Hub',
-          notes: [m.name, m.dose].filter(Boolean).join(' '), medName: m.name, medDose: m.dose || '', medType: m.type || 'medication', medAmount: m.amount || '', medForm: m.form || '',
-        });
-        await C.refresh(false);
-      } catch (e) { C.showMsg('med-msg', e.message, 'danger'); }
-      renderMeds(); renderStatus();
-    }, 4000);
-    pending.set(key, { timer });
+    const a = outLoad();
+    if (a.some((x) => x.key === key && x.day === todayKey())) return;
+    a.push({ id: key + '|' + Date.now(), key, day: todayKey(), due: Date.now() + 4000, payload: {
+      eventType: 'Medication', created_at: new Date().toISOString(), enteredBy: 'CGM Hub',
+      notes: [m.name, m.dose].filter(Boolean).join(' '), medName: m.name, medDose: m.dose || '', medType: m.type || 'medication', medAmount: m.amount || '', medForm: m.form || '',
+    } });
+    outSave(a);
+    scheduleFlush();
     renderMeds();
   }
-  function undo (key) { const p = pending.get(key); if (p) { clearTimeout(p.timer); pending.delete(key); renderMeds(); } }
+  function undo (key) { outSave(outLoad().filter((x) => !(x.key === key && x.day === todayKey()))); renderMeds(); }
+  // app going to the background or closing: send now, don't wait out the 4 s
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushMeds(true); else flushMeds(false); });
+  window.addEventListener('pagehide', () => flushMeds(true));
+  setTimeout(() => flushMeds(false), 1500);
+  setInterval(() => { if (outLoad().length) flushMeds(false); }, 60 * 1000);
 
   function doseRow (m, time, idx, logs) {
     const key = m.name + '|' + (time || 'prn') + '|' + idx;
@@ -349,11 +378,47 @@
     } catch (e) { if (window.CGMHubHomeSheets && window.CGMHubHomeSheets.toast) window.CGMHubHomeSheets.toast('Couldn’t save: ' + e.message); } finally { basalPosting = false; }
     renderStatus(); if (!$('log-sheet').hidden) renderMeds();
   }
+  // the time you usually take it: set in Care team changes, or learned from your last logs (kept on the phone)
+  const BT_KEY = 'gq.basal.times.v1';
+  function usualBasalTime () {
+    if (C.S.basalTime) return C.S.basalTime;
+    let seen = {};
+    try { seen = JSON.parse(localStorage.getItem(BT_KEY) || '{}') || {}; } catch (e) { seen = {}; }
+    for (const t of C.treatments) {
+      if (!(t.insulin > 0 && C.isBasal(t))) continue;
+      const d = new Date(t.t);
+      seen[d.toDateString()] = d.getHours() * 60 + d.getMinutes();
+    }
+    const keys = Object.keys(seen).sort((a, b) => Date.parse(b) - Date.parse(a)).slice(0, 7);
+    seen = Object.fromEntries(keys.map((k) => [k, seen[k]]));
+    try { localStorage.setItem(BT_KEY, JSON.stringify(seen)); } catch (e) { /* ignore */ }
+    // a dose just after midnight counts as late evening; use the middle value of the last 5
+    const mins = keys.slice(0, 5).map((k) => (seen[k] < 4 * 60 ? seen[k] + 24 * 60 : seen[k])).sort((a, b) => a - b);
+    if (mins.length < 2) return '';
+    const m = mins[Math.floor(mins.length / 2)] % (24 * 60);
+    const rm = Math.round(m / 15) * 15 % (24 * 60);
+    return String(Math.floor(rm / 60)).padStart(2, '0') + ':' + String(rm % 60).padStart(2, '0');
+  }
+  function basalDueText (usual, now) {
+    if (!usual) return 'Not logged today · also in Meds';
+    const [h, mm] = usual.split(':').map(Number);
+    const due = new Date(now); due.setHours(h, mm, 0, 0);
+    const label = due.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (now < due.getTime() - 2 * HOUR) return 'Due at ' + label + (h >= 17 ? ' tonight' : '') + ' · also in Meds';
+    if (now <= due.getTime() + HOUR) return 'Due now (usually ' + label + ') · also in Meds';
+    return 'Not logged yet · usually ' + label;
+  }
   function renderBasalBanner (today) {
     const u = basalUnits();
     const show = !!u && !basalToday(today).length;
     $('nl-basal').hidden = !show;
-    if (show) { $('nl-basal-u').textContent = r1(u); $('nl-basal-u2').textContent = r1(u); }
+    if (show) {
+      $('nl-basal-u').textContent = r1(u); $('nl-basal-u2').textContent = r1(u);
+      const usual = usualBasalTime(), now = Date.now();
+      const txt = basalDueText(usual, now);
+      $('nl-basal-when').textContent = txt;
+      $('nl-basal').classList.toggle('later', /^Due at/.test(txt));
+    }
   }
   $('nl-basal-log').addEventListener('click', (ev) => { ev.currentTarget.disabled = true; logBasalNow().finally(() => { $('nl-basal-log').disabled = false; }); });
   function basalRow () {
@@ -364,7 +429,7 @@
     const mid = el('div', 'grow');
     mid.appendChild(el('div', 'title', (C.S.basalName || 'Long-acting insulin') + ' (' + r1(done ? done.insulin : u) + 'u)'));
     const V = window.CGMHubVisits, pb = V && V.pendingBasal();
-    const usual = C.S.basalTime && V ? ' · usually ' + V.fmtTime(C.S.basalTime) : '';
+    const ut = usualBasalTime(), usual = ut && V ? ' · usually ' + V.fmtTime(ut) : '';
     mid.appendChild(el('div', 'muted small', done ? '✓ Taken ' + C.clockTime(done.t) + ' · edit it in Today’s log' : 'Daily basal' + usual + ' · logs your usual dose'));
     if (pb) mid.appendChild(el('div', 'small care-pend', '⏭️ From ' + new Date(pb.start + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ': ' + (pb.val.u ? r1(pb.val.u) + 'u' : '') + (pb.val.time ? ' at ' + V.fmtTime(pb.val.time) : '')));
     row.appendChild(mid);
@@ -481,7 +546,8 @@
         if (answered[m.name]) continue;
         const mine = trs.filter((t) => sameMed(t, m.name));
         if (!mine.length) continue; // not tracking this one in the app yet: don't nag
-        const yLogs = mine.filter((t) => t.t >= y0).length;
+        const queued = outLoad().filter((x) => x.payload.medName === m.name && Date.parse(x.payload.created_at) >= y0 && Date.parse(x.payload.created_at) < y0 + DAY).length;
+        const yLogs = mine.filter((t) => t.t >= y0).length + queued;
         m.times.slice(yLogs).forEach((time) => items.push({ m, time }));
       }
       missState = { day, y0, items };
