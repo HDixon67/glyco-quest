@@ -1968,3 +1968,6 @@ div.ix-rank-row { cursor: default; }
 .mc-ov-fill { fill: color-mix(in srgb, var(--hm-ins) 22%, transparent); }
 .mc-ov-line { fill: none; stroke: var(--hm-ins); stroke-width: 1.4; }
 .mc-now { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 3 3; }
+
+/* long-acting not due yet: calm, not a warning */
+.nl-basal.later { opacity: .8; border-style: dashed; }
