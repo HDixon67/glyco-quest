@@ -13,6 +13,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private int lastKeyboard = -1;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(HealthConnectPlugin.class);
@@ -53,6 +55,16 @@ public class MainActivity extends BridgeActivity {
                 m.rightMargin = sys.right;
                 m.bottomMargin = sys.bottom; // not the keyboard: the web view already shrinks its page for it (see comment above)
                 v.setLayoutParams(m);
+            }
+            // On some phones the web view does NOT shrink for the keyboard (the Lumi chat box ended up under it).
+            // Tell the page how tall the keyboard is, in CSS pixels, so it can make room itself when needed.
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+            int kb = Math.max(0, ime.bottom - sys.bottom);
+            int css = Math.round(kb / getResources().getDisplayMetrics().density);
+            if (css != lastKeyboard) {
+                lastKeyboard = css;
+                getBridge().getWebView().evaluateJavascript(
+                    "window.gqKeyboardHeight=" + css + ";window.dispatchEvent(new CustomEvent('gq-keyboard',{detail:" + css + "}));", null);
             }
             return WindowInsetsCompat.CONSUMED;
         });

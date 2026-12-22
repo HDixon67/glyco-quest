@@ -469,11 +469,16 @@
 
   // Keep the chat inside the part of the screen the keyboard doesn't cover. On Android the keyboard
   // shrinks the visual viewport but not 100vh, so a full-height card ends up under the keyboard.
+  // The Android app also reports the keyboard height itself (gq-keyboard), for phones where the
+  // web view doesn't shrink at all: then the visual viewport stays full height and we use that number.
   function fit () {
     const m = $('coach-modal'), vv = window.visualViewport;
     if (!m || m.hidden || !vv) return;
+    const kb = Number(window.gqKeyboardHeight) || 0;
+    let h = vv.height;
+    if (kb > 0 && window.innerHeight - vv.height < kb / 2) h = window.innerHeight - kb;
     m.style.top = Math.round(vv.offsetTop) + 'px';
-    m.style.height = Math.round(vv.height) + 'px';
+    m.style.height = Math.round(h) + 'px';
     m.style.bottom = 'auto';
     const log = $('co-log'); if (log && document.activeElement === $('co-input')) log.scrollTop = log.scrollHeight;
   }
@@ -482,6 +487,7 @@
     window.visualViewport.addEventListener('resize', fit);
     window.visualViewport.addEventListener('scroll', fit);
   }
+  if (typeof window !== 'undefined') window.addEventListener('gq-keyboard', () => { fit(); setTimeout(fit, 150); });
 
   function open () {
     $('coach-modal').hidden = false;
