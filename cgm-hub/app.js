@@ -358,7 +358,18 @@
     el.hidden = !nsDown || S.demo;
     if (el.hidden) return;
     const when = tcacheAt ? ' Doses and food are from ' + clockTime(tcacheAt) + '.' : '';
-    $('ns-down-text').textContent = 'Nightscout isn’t answering right now. Showing what’s kept on this phone.' + when + ' Your data is safe.';
+    const last = entries[0] ? ' Last reading ' + clockTime(entries[0].t) + '.' : '';
+    $('ns-down-text').textContent = navigator.onLine === false
+      ? 'No internet. Showing what’s kept on this phone.' + last + ' Meds you tap are sent when you’re back online; other logs need internet for now.'
+      : 'Nightscout isn’t answering right now. Showing what’s kept on this phone.' + when + ' Your data is safe.';
+  }
+  // back online: fetch straight away instead of waiting for the next refresh
+  window.addEventListener('online', () => { if (S.url && !S.demo) refresh(true); });
+  window.addEventListener('offline', () => { nsDown = true; renderNsDown(); });
+
+  // offline copy of the app (sw.js): lets it open with no internet
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* not supported here */ }); });
   }
 
   async function fetchAll (force) {
