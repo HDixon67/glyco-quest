@@ -22,7 +22,7 @@
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   function lb (s, t) { let a = 0, b = s.length; while (a < b) { const m = (a + b) >> 1; if (s[m].t < t) a = m + 1; else b = m; } return a; }
   function near (s, t, tol) { tol = tol || 10 * MIN; const i = lb(s, t); let best = null, bd = Infinity; for (const j of [i - 1, i]) { if (j < 0 || j >= s.length) continue; const d = Math.abs(s[j].t - t); if (d < bd) { bd = d; best = s[j]; } } return best && bd <= tol ? best.mg : null; }
-  const isTreat = (t) => !!(t.raw && t.raw.lowTreat) || (t.carbs > 0 && !(t.insulin > 0) && (t.eventType === 'Carb Correction' || LOW_TREAT.test(t.notes)));
+  const isTreat = window.CGMHubGlucStats.isTreat;
   const todOf = (t) => { const h = new Date(t).getHours(); return (TOD.find((x) => h >= x[2] && h < x[3]) || TOD[0])[0]; };
   const treatName = (t) => {
     const items = t.raw && Array.isArray(t.raw.treats) ? t.raw.treats : [];
@@ -37,26 +37,18 @@
     const L = C.toMg(C.S.low), H = C.toMg(C.S.high);
     const s = series.slice().sort((a, b) => a.t - b.t);
     const t = trs.slice().sort((a, b) => a.t - b.t);
-    // low episodes: readings under your low line; back above for 15+ min ends one
-    const eps = [];
-    let cur = null;
-    for (const p of s) {
-      if (p.mg < L) {
-        if (cur && p.t - cur.last <= 20 * MIN) { cur.last = p.t; cur.n++; if (p.mg < cur.nadir) { cur.nadir = p.mg; cur.nadirAt = p.t; } }
-        else { if (cur) eps.push(cur); cur = { start: p.t, last: p.t, n: 1, nadir: p.mg, nadirAt: p.t }; }
-      }
-    }
-    if (cur) eps.push(cur);
-    const lows = eps.filter((e) => e.n >= 2 || e.nadir < 54).map((e) => {
+    // every low, any length, plus lows you caught with a treat before the line (glucstats.js)
+    const eps = window.CGMHubGlucStats.lowEpisodes(s, t, L);
+    const lows = eps.map((e) => {
       const before = t.filter((x) => x.t < e.start && x.t >= e.start - 6 * HOUR);
       const bolus = before.filter((x) => x.insulin > 0 && !C.isBasal(x) && x.t >= e.start - 4 * HOUR).pop();
       const food = bolus && t.some((x) => x.carbs > 0 && !isTreat(x) && Math.abs(x.t - bolus.t) <= 60 * MIN);
       const ex = before.some((x) => x.eventType === 'Exercise');
       const h = new Date(e.start).getHours();
       const cause = bolus ? (food ? 'meal' : 'corr') : ex ? 'exercise' : h < 6 ? 'night' : 'none';
-      const treats = t.filter((x) => isTreat(x) && x.t >= e.start - 20 * MIN && x.t <= e.last + 30 * MIN);
+      const treats = e.treats;
       const sym = [].concat(...treats.map((x) => (x.raw && Array.isArray(x.raw.symptoms) ? x.raw.symptoms : [])));
-      return Object.assign(e, { end: e.last + 5 * MIN, dur: e.last - e.start + 5 * MIN, severe: e.nadir < 54, tod: todOf(e.start), cause, bolus, treats, symptoms: sym });
+      return Object.assign(e, { end: e.last + 5 * MIN, dur: e.caught ? 0 : e.last - e.start + 5 * MIN, severe: e.nadir != null && e.nadir < 54, tod: todOf(e.start), cause, bolus, treats, symptoms: sym });
     });
     // each low treat: the rise at 15 / 30 min, time back in range, a bounce high within 2 h
     const used = t.filter(isTreat).map((x) => {
@@ -179,10 +171,11 @@
       for (const l of r.lows.slice().reverse()) {
         const li = el('li', 'lows-item');
         li.appendChild(el('span', 'mm-time', new Date(l.start).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + C.clockTime(l.start)));
-        li.appendChild(el('span', 'grow', (l.severe ? '🚨 ' : '') + C.fmtBG(l.nadir) + ' · ' + Math.round(l.dur / MIN) + ' min · ' + CAUSE[l.cause].replace(/ \(.*\)$/, '').replace(/^\S+\s/, '')));
+        const what = l.caught ? '🛟 Caught early' + (l.nadir != null ? ' at ' + C.fmtBG(l.nadir) : '') : (l.severe ? '🚨 ' : '') + C.fmtBG(l.nadir) + ' · ' + Math.round(l.dur / MIN) + ' min';
+        li.appendChild(el('span', 'grow', what + ' · ' + CAUSE[l.cause].replace(/ \(.*\)$/, '').replace(/^\S+\s/, '')));
         li.appendChild(el('span', 'muted small', l.treats.length ? '🍬 ' + Math.round(l.treats.reduce((a, x) => a + x.carbs, 0)) + ' g' : ''));
         li.tabIndex = 0; li.setAttribute('role', 'button');
-        const go = () => window.CGMHubMini && window.CGMHubMini.open('Low · ' + C.fmtBG(l.nadir), l.start - 3 * HOUR, Math.min(Date.now(), l.end + 2 * HOUR), { mark: l.start, sub: l.symptoms.length ? l.symptoms.join(', ') : '' });
+        const go = () => window.CGMHubMini && window.CGMHubMini.open((l.caught ? 'Caught low · ' : 'Low · ') + C.fmtBG(l.nadir), l.start - 3 * HOUR, Math.min(Date.now(), l.end + 2 * HOUR), { mark: l.start, sub: l.symptoms.length ? l.symptoms.join(', ') : '' });
         li.addEventListener('click', go); li.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
         ul.appendChild(li);
       }

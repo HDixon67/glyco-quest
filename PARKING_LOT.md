@@ -5,6 +5,7 @@ Add with "park this: …". Ask "what's in the parking lot?" anytime.
 
 ## Parked
 
+- [ ] **Track alcohol** and see how it affects glucose differently (asked Dec 24, 2026; next after the lows PR).
 - [ ] **AI label reader backup** (fits under Plate photo below) — use the Claude API (Haiku) when the on-device photo reading struggles. Needs an Anthropic API key (Claude Console, prepaid). About $0.0003 per scan.
 - [ ] **Explore: 3.6 vs 2.9** — headline and table show different numbers. Pick one: lowest point (recommended), end value, or show both.
 - [ ] **Relabel the top strip "by 1h…"** — wording is unclear.
@@ -33,7 +34,7 @@ One Anthropic API key covers all of these. Haiku keeps it about $2/month or less
 
 ## Watch
 
-- xDrip+ is now the only uploader. If readings stop, check xDrip+ first. The Libre uploader (`librelinkup`) is paused in Northflank and can be resumed anytime.
+- Libre 3 Plus via LibreLinkUp is the uploader (Northflank `librelinkup` service, turned back on Dec 2026). If readings stop, check that service and the LibreLinkUp app first. Keep low alarms on in the Libre app.
 
 ## Done
 

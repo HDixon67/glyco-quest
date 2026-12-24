@@ -140,16 +140,9 @@
     const tir = ((n - nLow - nHigh) / n) * 100, tbr = (nLow / n) * 100, tar = (nHigh / n) * 100;
     out.summary = { mean, cv, tir, tbr, tar, n };
 
-    // low events (runs of >=15 min below low)
-    const lowEvents = [];
-    let run = null;
-    for (const p of series) {
-      if (p.mg < L) {
-        if (run && p.t - run.end <= 15 * MIN) { run.end = p.t; run.min = Math.min(run.min, p.mg); } else { if (run) lowEvents.push(run); run = { start: p.t, end: p.t, min: p.mg }; }
-      }
-    }
-    if (run) lowEvents.push(run);
-    const realLows = lowEvents.filter((r) => r.end - r.start >= 10 * MIN);
+    // every low, any length, plus lows caught with a treat before the line (glucstats.js)
+    const realLows = window.CGMHubGlucStats.lowEpisodes(series, trs, L)
+      .map((e) => ({ start: e.start, end: e.last, min: e.nadir != null ? e.nadir : L, caught: e.caught }));
 
     const carbTrs = trs.filter((t) => t.carbs >= 10);
     const insulinTrs = trs.filter((t) => t.insulin > 0 && !C.isBasal(t));
