@@ -533,39 +533,8 @@
   }
 
   // ---------- math: insights ----------
-  function stats (from, to) {
-    const xs = entries.filter((e) => e.t >= from && e.t <= to).sort((a, b) => a.t - b.t);
-    const n = xs.length;
-    if (!n) return null;
-    const lo = toMg(S.low), hi = toMg(S.high);
-    let sum = 0, sum2 = 0, nLow = 0, nHigh = 0, min = Infinity, max = -Infinity;
-    for (const e of xs) {
-      sum += e.mg; sum2 += e.mg * e.mg;
-      if (e.mg < lo) nLow++; else if (e.mg > hi) nHigh++;
-      min = Math.min(min, e.mg); max = Math.max(max, e.mg);
-    }
-    const mean = sum / n;
-    const sd = Math.sqrt(Math.max(0, sum2 / n - mean * mean));
-    // events = runs of readings outside range (a gap over 20 min ends a run)
-    function runs (test) {
-      let count = 0, dur = 0, start = null, last = null;
-      for (const e of xs) {
-        if (test(e.mg)) {
-          if (start === null || e.t - last > 20 * MIN) { if (start !== null) dur += last - start; count++; start = e.t; }
-          last = e.t;
-        } else if (start !== null) { dur += last - start; start = null; }
-      }
-      if (start !== null) dur += last - start;
-      return { count, dur };
-    }
-    return {
-      n, mean, cv: (sd / mean) * 100, min, max,
-      pLow: (nLow / n) * 100, pHigh: (nHigh / n) * 100, pIn: ((n - nLow - nHigh) / n) * 100,
-      lows: runs((mg) => mg < lo), highs: runs((mg) => mg > hi),
-      gmi: 3.31 + 0.02392 * mean,
-      spanMs: xs[n - 1].t - xs[0].t,
-    };
-  }
+  // see glucstats.js (tested in tests/cgmhub.glucstats.test.js)
+  function stats (from, to) { return window.CGMHubGlucStats.stats(entries, from, to, toMg(S.low), toMg(S.high)); }
 
   // ---------- math: bolus (same steps Diabetes:M shows), see bolus.js ----------
   function bolusCalc (bgUser, carbs, ob) { return B.bolusCalc(bgUser, carbs, ob, S, Date.now()); }
