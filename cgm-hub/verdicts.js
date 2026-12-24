@@ -91,18 +91,29 @@
       return { e, o, perU, clean: !why.length, why };
     });
     const clean = rows.filter((r) => r.clean);
-    const v = judge(clean, 'isf');
     const per = median(clean.map((r) => r.perU)), set = median(clean.map((r) => r.e.isfSet));
-    if (clean.length && clean.length < T.minClean && per != null && set) {
-      const ratio = per / set;
-      if (ratio > 1.25 || ratio < 0.75) { v.cls = 'warn'; v.text = 'Early hint (only ' + clean.length + ' of ' + T.minClean + ' clean corrections): 1 u drops you about ' + (per / MG).toFixed(1) + ', your setting says ' + (set / MG).toFixed(1) + '. Corrections look ' + (ratio > 1 ? 'stronger' : 'weaker') + ' than the setting expects.'; }
+    const n = clean.length;
+    const fmt = (x) => (x / MG).toFixed(1);
+    // fewer than 3 clean: "not enough data" (still warns about lows), with an early hint if far off
+    if (n < T.minClean) {
+      const v = judge(clean, 'isf');
+      if (n && per != null && set) {
+        const ratio = per / set;
+        if (ratio > 1.25 || ratio < 0.75) { v.cls = 'warn'; v.text = 'Early hint (only ' + n + ' of ' + T.minClean + ' clean corrections): 1 u drops you about ' + fmt(per) + ', your setting says ' + fmt(set) + '. Corrections look ' + (ratio > 1 ? 'stronger' : 'weaker') + ' than the setting expects.'; }
+      }
       return { rows, clean, verdict: v, perU: per, isf: set };
     }
-    if (v.cls !== 'none' && per != null && set) {
+    // a correction is meant to end lower than it started, so judge it on lows first,
+    // then on how far 1 u really dropped you compared with the setting (not on the end change)
+    const lows = clean.filter((r) => r.o.lowInterrupted).length;
+    let v;
+    if (lows / n >= T.lowShare) v = { cls: 'warn', text: lows + ' of ' + n + ' went low or near-low (≤ 4.2) or needed sugar. ' + (per != null && set ? '1 u dropped you about ' + fmt(per) + ' (setting says ' + fmt(set) + '). ' : '') + 'Corrections look too strong here: a bigger ISF number would mean less insulin.' };
+    else if (per == null || !set) v = { cls: 'none', text: 'Not enough readings after these corrections.' };
+    else {
       const ratio = per / set;
-      if (v.cls === 'warn' || ratio > 1.25) { v.cls = 'warn'; v.text = '1 u really drops you ' + (per / MG).toFixed(1) + ' (setting says ' + (set / MG).toFixed(1) + '). Corrections look too strong here: a bigger ISF number would mean less insulin.'; }
-      else if (ratio < 0.75) { v.cls = 'warn'; v.text = '1 u only drops you ' + (per / MG).toFixed(1) + ' (setting says ' + (set / MG).toFixed(1) + '). Corrections look too weak here.'; }
-      else v.text = '1 u drops you ' + (per / MG).toFixed(1) + ', close to your setting of ' + (set / MG).toFixed(1) + '. ' + v.text;
+      if (ratio > 1.25) v = { cls: 'warn', text: '1 u really drops you ' + fmt(per) + ' (setting says ' + fmt(set) + '). Corrections look too strong here: a bigger ISF number would mean less insulin.' };
+      else if (ratio < 0.75) v = { cls: 'warn', text: '1 u only drops you ' + fmt(per) + ' (setting says ' + fmt(set) + '). Corrections look too weak here.' };
+      else v = { cls: 'ok', text: '1 u drops you ' + fmt(per) + ', close to your setting of ' + fmt(set) + ', with no lows. The correction factor fits.' };
     }
     return { rows, clean, verdict: v, perU: per, isf: set };
   }
