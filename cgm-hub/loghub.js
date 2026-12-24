@@ -14,10 +14,10 @@
   // =====================================================================
   // Sheets
   // =====================================================================
-  const TITLES = { mood: '🙂 Mood & Body Check-In', food: '🍽️ Food & Bolus', rapid: '💧 Rapid insulin', basal: '💉 Long-acting insulin', meds: '💊 Meds & Daily Insulin', activity: '🏃 Activity', water: '💧 Water', period: '🌸 Cycle', bg: '👆 Finger-stick BG', note: '📝 Note', setting: '⚙️ Log a Setting Change', lowtreat: '🍬 Treat a Low', insulin: '💉 Insulin', visit: '🩺 Care team visit' };
-  const SUBS = { lowtreat: 'Pick a fast-acting treat', rapid: 'Correction or extra dose', setting: 'ICR · ISF · Target · Basal', meds: 'Tap the circle when you take it', visit: 'Log it while it’s fresh' };
+  const TITLES = { mood: '🙂 Mood & Body Check-In', food: '🍽️ Food & Bolus', rapid: '💧 Rapid insulin', basal: '💉 Long-acting insulin', meds: '💊 Meds & Daily Insulin', activity: '🏃 Activity', water: '💧 Water', period: '🌸 Cycle', bg: '👆 Finger-stick BG', note: '📝 Note', setting: '⚙️ Log a Setting Change', lowtreat: '🍬 Treat a Low', insulin: '💉 Insulin', visit: '🩺 Care team visit', alcohol: '🍷 Alcohol' };
+  const SUBS = { lowtreat: 'Pick a fast-acting treat', rapid: 'Correction or extra dose', setting: 'ICR · ISF · Target · Basal', meds: 'Tap the circle when you take it', visit: 'Log it while it’s fresh', alcohol: 'It can lower glucose for up to 24 h' };
   // accent stripe on top of each sheet, matching its hub card
-  const KIND = { food: 'food', rapid: 'corr', lowtreat: 'low', basal: 'basal', meds: 'basal', mood: 'teal', water: 'teal', period: 'teal', activity: 'teal', bg: 'corr', note: 'teal', setting: 'teal', visit: 'teal' };
+  const KIND = { food: 'food', rapid: 'corr', lowtreat: 'low', basal: 'basal', meds: 'basal', mood: 'teal', water: 'teal', period: 'teal', activity: 'teal', bg: 'corr', note: 'teal', setting: 'teal', visit: 'teal', alcohol: 'teal' };
   function openSheet (name) {
     // 💉 Insulin opens on rapid, or on long-acting if that hasn't been taken today and it's past the usual time
     if (name === 'insulin') {
@@ -47,6 +47,7 @@
     if (name === 'meds') renderMeds();
     if (name === 'visit' && window.CGMHubVisits) window.CGMHubVisits.openForm();
     if (name === 'mood') resetMood();
+    if (name === 'alcohol' && window.CGMHubAlcohol && window.CGMHubAlcohol.open) window.CGMHubAlcohol.open();
     $('log-sheet').querySelector('.sheet-card').scrollTop = 0;
   }
   function closeSheet () {

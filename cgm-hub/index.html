@@ -39,6 +39,7 @@
         </div>
       </div>
       <button class="buddy" id="buddy" type="button" hidden aria-live="polite"><img id="buddy-img" alt="" width="72" height="72"><span class="buddy-say"><b id="buddy-who"></b><span id="buddy-text"></span><span class="buddy-chips"><span class="buddy-badge" id="buddy-badge" hidden></span><span class="buddy-quest" id="buddy-quest" hidden></span></span></span></button>
+      <div class="alc-nudge" id="alc-nudge" role="status" hidden><span id="alc-nudge-text"></span><span class="alc-nudge-btns"><button class="btn" id="alc-nudge-chart" type="button">See chart</button><button class="btn" id="alc-nudge-ok" type="button">Got it</button></span></div>
       <div class="ns-down" id="ns-down" role="status" hidden><span aria-hidden="true">📡</span><span id="ns-down-text"></span></div>
       <button class="alert-banner" id="forecast-banner" type="button" hidden>
         <span class="ab-i" aria-hidden="true">ⓘ</span><span class="ab-t" id="forecast-text"></span><span class="ab-go" aria-hidden="true">›</span>
@@ -191,6 +192,7 @@
           <button class="nl-row" data-sheet="activity" type="button"><span>🏃</span><span class="nl-txt"><b>Activity</b><small id="st-act">Add ›</small></span><span class="nl-chev">›</span></button>
           <button class="nl-row" data-sheet="insulin" type="button"><span>💉</span><span class="nl-txt"><b>Insulin dose</b><small><span id="st-rapid">Rapid: none yet</span> · <span id="st-basal">Long-acting: not yet</span></small></span><span class="nl-chev">›</span></button>
           <button class="nl-row" data-sheet="bg" type="button"><span>👆</span><span class="nl-txt"><b>Finger-stick BG</b><small>Manual reading</small></span><span class="nl-chev">›</span></button>
+          <button class="nl-row" data-sheet="alcohol" type="button"><span>🍷</span><span class="nl-txt"><b>Alcohol</b><small>Drinks · see the 24 h after</small></span><span class="nl-chev">›</span></button>
           <button class="nl-row" data-sheet="note" type="button"><span>📝</span><span class="nl-txt"><b>Note</b><small>Anything else worth remembering</small></span><span class="nl-chev">›</span></button>
           <button class="nl-row" data-goto="food" type="button"><span>📖</span><span class="nl-txt"><b>Food diary</b><small>Meals, carbs and nutrients by day</small></span><span class="nl-chev">›</span></button>
           <button class="nl-row" data-sheet="visit" type="button"><span>🩺</span><span class="nl-txt"><b>Care team visit</b><small>What changed · what to watch · next appointment</small></span><span class="nl-chev">›</span></button>
@@ -402,6 +404,18 @@
             <label class="field"><span>When</span><input type="datetime-local" id="note-time"></label>
             <button class="btn primary" id="note-save" type="button">Save note</button>
             <div class="notice" id="note-msg" hidden></div>
+          </div>
+
+          <div data-logpanel="alcohol" hidden>
+            <div class="chips" id="alc-types" role="group" aria-label="Type of drink"></div>
+            <div class="alc-count"><span>How many</span>
+              <button class="btn" id="alc-minus" type="button" aria-label="One fewer">−</button><b id="alc-count" aria-live="polite">1</b><button class="btn" id="alc-plus" type="button" aria-label="One more">+</button>
+            </div>
+            <label class="field"><span>When</span><input type="datetime-local" id="alc-time"></label>
+            <button class="btn primary" id="alc-save" type="button">Save</button>
+            <div class="notice" id="alc-msg" hidden></div>
+            <p class="muted small">Drinks aren’t counted as carbs, so they never change your bolus. If you dose for a sugary drink, log it in Food &amp; Bolus too.</p>
+            <div id="alc-recent"></div>
           </div>
 
           <div data-logpanel="lowtreat" hidden>
@@ -1061,6 +1075,7 @@
   <script src="logcurve.js"></script>
   <script src="changes.js"></script>
   <script src="lowtreat.js"></script>
+  <script src="alcohol.js"></script>
   <script src="verdicts.js"></script>
   <script src="explore.js"></script>
   <script src="lows.js"></script>
