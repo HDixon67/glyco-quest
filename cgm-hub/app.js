@@ -534,7 +534,7 @@
 
   // ---------- math: insights ----------
   // see glucstats.js (tested in tests/cgmhub.glucstats.test.js)
-  function stats (from, to) { return window.CGMHubGlucStats.stats(entries, from, to, toMg(S.low), toMg(S.high)); }
+  function stats (from, to) { return window.CGMHubGlucStats.stats(entries, from, to, toMg(S.low), toMg(S.high), treatments); }
 
   // ---------- math: bolus (same steps Diabetes:M shows), see bolus.js ----------
   function bolusCalc (bgUser, carbs, ob) { return B.bolusCalc(bgUser, carbs, ob, S, Date.now()); }
@@ -677,7 +677,7 @@
       tile('Average', fmtBG(s.mean), '', unitLabel());
       tile('Variability', Math.round(s.cv) + '', '%', 'goal: under 36%');
       tile('Lows', String(s.lows.count), s.lows.count === 1 ? ' event' : ' events',
-        s.lows.count ? durText(s.lows.dur) + ' · min ' + fmtBG(s.min) : 'none 🎉', '🔻 ');
+        s.lows.count ? durText(s.lows.dur) + ' · min ' + fmtBG(s.min) + (s.lows.caught ? ' · ' + s.lows.caught + ' caught early' : '') : 'none 🎉', '🔻 ');
       tile('Highs', String(s.highs.count), s.highs.count === 1 ? ' event' : ' events',
         s.highs.count ? durText(s.highs.dur) + ' · max ' + fmtBG(s.max) : 'none 🎉', '🔺 ');
       const s14 = stats(now - 14 * DAY, now);

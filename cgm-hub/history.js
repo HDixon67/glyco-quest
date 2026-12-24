@@ -59,7 +59,7 @@
   const notify = (why) => listeners.forEach((f) => { try { f(period(), why); } catch (e) { /* a broken tab shouldn't break the others */ } });
 
   // ---------- stats from 5-minute series ----------
-  function glucoseStats (series) {
+  function glucoseStats (series, trs) {
     const L = C.toMg(C.S.low), H = C.toMg(C.S.high);
     const n = series.length;
     if (n < 12) return null;
@@ -79,7 +79,12 @@
       if (start !== null) time += prev - start + 5 * MIN;
       return { count, time };
     };
-    return { n, mean, cv, tir: ((n - nl - nh) / n) * 100, min, max, bins: bins.map((x) => (x / n) * 100), lows: runs((v) => v < L), highs: runs((v) => v > H) };
+    return { n, mean, cv, tir: ((n - nl - nh) / n) * 100, min, max, bins: bins.map((x) => (x / n) * 100), lows: lowsOf(series, trs, L), highs: runs((v) => v > H) };
+  }
+  // every low, any length, plus lows caught with a treat (glucstats.js); time = minutes under the line
+  function lowsOf (series, trs, L) {
+    const eps = window.CGMHubGlucStats.lowEpisodes(series, trs || [], L);
+    return { count: eps.length, time: eps.reduce((a, e) => a + (e.caught ? 0 : e.last - e.start + 5 * MIN), 0), caught: eps.filter((e) => e.caught).length };
   }
   const dur = (ms) => { const m = Math.round(ms / MIN); return m < 60 ? m + ' min' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; };
 
@@ -283,10 +288,10 @@
     const { a, b } = p;
     try {
       const { d } = await I.renderWindow(a, b, p.label.toLowerCase());
-      const s = glucoseStats(d.series);
+      const s = glucoseStats(d.series, d.trs);
       const [pa, pb] = p.cmp ? [p.cmp.a, p.cmp.b] : [a - (b - a), a];
       let pd = null, ps = null;
-      try { pd = await I.loadData(pa, pb); ps = glucoseStats(pd.series); } catch (e) { /* no comparison */ }
+      try { pd = await I.loadData(pa, pb); ps = glucoseStats(pd.series, pd.trs); } catch (e) { /* no comparison */ }
       const word = p.cmp ? 'vs B' : 'vs prior ' + p.days + 'd';
       if (s) {
         $('hist-tir').textContent = (Math.round(s.tir * 10) / 10) + '%';
@@ -296,7 +301,7 @@
         $('hist-cv').textContent = Math.round(s.cv * 10) / 10 + '%';
         delta('ix-avg-d', p.cmp ? s.mean : null, ps && ps.mean, (v) => C.fmtBG(v), true);
         delta('ix-cv-d', p.cmp ? s.cv : null, ps && ps.cv, (v) => Math.round(v * 10) / 10 + '%', true);
-        $('hist-lows').textContent = '🔻 Lows: ' + (s.lows.count ? `${s.lows.count} · ${dur(s.lows.time)} · min ${C.fmtBG(s.min)}` : 'none 🎉');
+        $('hist-lows').textContent = '🔻 Lows: ' + (s.lows.count ? `${s.lows.count} · ${dur(s.lows.time)} · min ${C.fmtBG(s.min)}${s.lows.caught ? ' · ' + s.lows.caught + ' caught early' : ''}` : 'none 🎉');
         $('hist-highs').textContent = '🔺 Highs: ' + (s.highs.count ? `${s.highs.count} · ${dur(s.highs.time)} · max ${C.fmtBG(s.max)}` : 'none 🎉');
       } else {
         ['hist-tir', 'hist-avg', 'hist-cv'].forEach((id) => { $(id).textContent = '--'; });

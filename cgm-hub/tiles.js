@@ -131,6 +131,8 @@
     const rate = nd ? absd / nd : 0; // mg/dL per 5 minutes
     const flux = rate < 1.5 ? 'A+' : rate < 2 ? 'A' : rate < 2.5 ? 'B' : rate < 3.2 ? 'C' : rate < 4 ? 'D' : 'F';
     const trs = treatmentsIn(a, b);
+    // lows: any time under the line, plus lows caught with a treat (glucstats.js), same as everywhere else
+    if (window.CGMHubGlucStats) lows = window.CGMHubGlucStats.lowEpisodes(pts, trs, lo).length;
     return {
       a, b, pts, n, mean, sd, cv: n ? (sd / mean) * 100 : null, sorted: sortNum(pts.map((x) => x.mg)),
       pLow: n ? (nl / n) * 100 : 0, pHigh: n ? (nh / n) * 100 : 0, pIn: n ? ((n - nl - nh) / n) * 100 : 0,

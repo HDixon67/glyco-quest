@@ -1,7 +1,7 @@
 'use strict';
 /* Glyco Quest glucose summary numbers (glucstats.js): time in range, GMI, CV, low/high events.
- * Hand-checked values. "KNOWN ISSUE" pins current behaviour that may differ from clinical
- * guidance, so changing it is a visible decision. */
+ * Hand-checked values. Lows: any amount of time under the line counts, and so does a low you
+ * caught with a treat before the line (Heidi's rule, Dec 2026). */
 const assert = require('assert');
 const G = require('../cgm-hub/glucstats.js');
 
@@ -76,10 +76,15 @@ describe('Glyco Quest glucose stats (glucstats.js)', function () {
       assert.strictEqual(s.lows.dur, 10 * MIN);
     });
 
-    it('back in range between two lows makes two events', function () {
-      const s = all(series([3.5, 3.6, 5, 3.7, 6]));
+    it('a short trip back over the line (20 min or less) is still the same low', function () {
+      const s = all(series([3.5, 3.6, 4.2, 3.7, 6]));
+      assert.strictEqual(s.lows.count, 1);
+      assert.strictEqual(s.lows.dur, 15 * MIN);
+    });
+
+    it('back over the line for more than 20 min, then low again: two lows', function () {
+      const s = all(series([3.5, 5, 5, 5, 5, 3.7]));
       assert.strictEqual(s.lows.count, 2);
-      assert.strictEqual(s.lows.dur, 5 * MIN);
     });
 
     it('a gap over 20 minutes in the readings splits a low into two events', function () {
@@ -107,10 +112,73 @@ describe('Glyco Quest glucose stats (glucstats.js)', function () {
       assert.strictEqual(s.highs.dur, 5 * MIN);
     });
 
-    it('KNOWN ISSUE: one low reading counts as a low event (clinical guidance asks for 15 min or more)', function () {
+    it('any amount of time counts: one low reading is a low', function () {
       const s = all(series([6, 3.8, 6]));
       assert.strictEqual(s.lows.count, 1);
       assert.strictEqual(s.lows.dur, 0);
+    });
+  });
+
+  describe('lows you caught with a treat (it would have been a low)', function () {
+    const treat = (t, o) => Object.assign({ t, carbs: 15, insulin: 0, eventType: 'Carb Correction', notes: '' }, o);
+    const withT = (xs, trs) => G.stats(xs, -Infinity, Infinity, LO, HI, trs);
+
+    it('a treat with no reading under the line around it counts as a caught low', function () {
+      const xs = series([6, 5, 4.4, 4.2, 4.6, 5.5, 6.5]);
+      const s = withT(xs, [treat(15 * MIN)]);
+      assert.strictEqual(s.lows.count, 1);
+      assert.strictEqual(s.lows.caught, 1);
+      assert.strictEqual(s.lows.dur, 0);
+      assert.strictEqual(s.pLow, 0, 'time under the line is still only real readings');
+      const e = G.lowEpisodes(xs, [treat(15 * MIN)], LO)[0];
+      assert.strictEqual(e.caught, true);
+      assert.ok(Math.abs(e.nadir - 4.2 * MG) < 1e-9, 'lowest reading near the treat');
+    });
+
+    it('a treat for a real low is part of that low, not an extra one', function () {
+      const s = withT(series([5, 3.8, 3.6, 4.5, 6]), [treat(10 * MIN)]);
+      assert.strictEqual(s.lows.count, 1);
+      assert.strictEqual(s.lows.caught, 0);
+      assert.strictEqual(G.lowEpisodes(series([5, 3.8, 3.6, 4.5, 6]), [treat(10 * MIN)], LO)[0].treats.length, 1);
+    });
+
+    it('a treat up to 30 min before a low reading belongs to that low', function () {
+      const xs = series([5, 4.5, 4.3, 4.2, 4.1, 4.1, 4.0, 3.9]); // 3.9 at 35 min
+      assert.strictEqual(withT(xs, [treat(5 * MIN)]).lows.count, 1);
+      assert.strictEqual(withT(xs, [treat(5 * MIN)]).lows.caught, 0);
+    });
+
+    it('two treats within 30 min for the same dip are one caught low', function () {
+      const s = withT(series([5, 4.4, 4.3, 4.5, 4.4, 5, 6, 6]), [treat(5 * MIN), treat(25 * MIN)]);
+      assert.strictEqual(s.lows.count, 1);
+      assert.strictEqual(s.lows.caught, 1);
+    });
+
+    it('treats far apart are separate caught lows', function () {
+      const xs = series(new Array(40).fill(5));
+      assert.strictEqual(withT(xs, [treat(0), treat(120 * MIN)]).lows.caught, 2);
+    });
+
+    it('food with insulin, or ordinary carbs, is not a low treat', function () {
+      const xs = series(new Array(10).fill(6));
+      const meal = { t: 5 * MIN, carbs: 40, insulin: 4, eventType: 'Meal Bolus', notes: 'juice with lunch' };
+      const snack = { t: 5 * MIN, carbs: 20, insulin: 0, eventType: 'Snack', notes: 'apple' };
+      assert.strictEqual(withT(xs, [meal, snack]).lows.count, 0);
+    });
+
+    it('treats logged from the low button, or named like a treat, count', function () {
+      assert.strictEqual(G.isTreat({ carbs: 15, insulin: 0, raw: { lowTreat: true } }), true);
+      assert.strictEqual(G.isTreat({ carbs: 16, insulin: 0, eventType: 'Snack', notes: '4 glucose tabs' }), true);
+      assert.strictEqual(G.isTreat({ carbs: 12, insulin: 0, eventType: 'Snack', notes: 'Skittles' }), true);
+    });
+
+    it('treats outside the time window are ignored', function () {
+      const xs = series(new Array(10).fill(6));
+      assert.strictEqual(G.stats(xs, 0, 45 * MIN, LO, HI, [treat(2 * 3600e3)]).lows.count, 0);
+    });
+
+    it('without treatments it still works (readings only)', function () {
+      assert.strictEqual(G.stats(series([6, 3.8, 6]), -Infinity, Infinity, LO, HI).lows.caught, 0);
     });
   });
 });
