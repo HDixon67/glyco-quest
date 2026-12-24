@@ -10,6 +10,7 @@
         android:theme="@style/AppTheme">
 
         <!-- home-screen widget -->
+        <receiver android:name=".RecheckReceiver" android:exported="false" />
         <receiver android:name=".GlucoseWidget" android:exported="false" android:label="CGM Hub glucose">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -68,6 +69,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- "eat in 15 min": start a countdown in the Clock app -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- the low re-check alarm: on time even when the phone is idle, and its notification -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- read-only: your phone calendar for the Today card on Home -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- camera for the in-page scanner fallback (the Google scanner needs no permission) -->

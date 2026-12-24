@@ -1,5 +1,6 @@
 package io.github.hdixon67.cgmhub;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -23,8 +24,29 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TimerPlugin.class);
         registerPlugin(PrintPlugin.class);
         registerPlugin(CalendarPlugin.class);
+        registerPlugin(RecheckPlugin.class);
         super.onCreate(savedInstanceState);
         keepContentClearOfSystemBars();
+        takeAction(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        takeAction(intent);
+    }
+
+    /** A tap on the low re-check notification: remember what it asked for, the page picks it up (Recheck.takePending). */
+    private void takeAction(Intent intent) {
+        if (intent == null) return;
+        String a = intent.getStringExtra("gqAction");
+        if (a == null) return;
+        intent.removeExtra("gqAction");
+        WidgetRender.INSTANCE.prefs(this).edit().putString("pendingAction", a).apply();
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(RecheckAlarm.NOTE_ID);
+        if (getBridge() != null && getBridge().getWebView() != null)
+            getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new CustomEvent('gq-action'));", null);
     }
 
     /**

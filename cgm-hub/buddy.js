@@ -282,7 +282,7 @@
       treat: () => btn('🍬 Log a treat', 'primary', log('lowtreat')),
       remind: () => btn('⏳ Remind me (15 min)', '', async () => {
         const native = window.CGMHubLowTreat ? await window.CGMHubLowTreat.recheck() : false;
-        HS.toast(native ? '⏳ 15-minute timer started in your Clock app' : '⏳ I’ll remind you in 15 minutes (keep Glyco Quest open)'); HS.close();
+        HS.toast(window.CGMHubLowTreat ? window.CGMHubLowTreat.recheckSaid(native) : '⏳ Timer set'); HS.close();
       }),
       remind60: () => btn('⏰ Recheck in 1 h', '', async () => {
         const native = window.CGMHubLowTreat ? await window.CGMHubLowTreat.recheck(60, 'An hour since Spike showed up: how’s your number?') : false;
