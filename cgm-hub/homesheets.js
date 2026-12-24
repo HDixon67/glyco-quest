@@ -64,7 +64,7 @@
   async function remind () {
     if (!window.CGMHubLowTreat) return;
     const native = await window.CGMHubLowTreat.recheck();
-    toast(native ? '⏳ 15-minute timer started in your Clock app' : '⏳ I’ll remind you in 15 minutes (keep Glyco Quest open)');
+    toast(window.CGMHubLowTreat.recheckSaid(native));
     close();
   }
   function reasons (info) {

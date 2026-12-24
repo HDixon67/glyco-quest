@@ -162,18 +162,65 @@
 
   // save
   // a re-check timer: 15 min after a low treat by default; the buddy also uses it for "recheck in 1 h" after a correction
+  // Low re-checks (no "why") use the app's own alarm when the Android app has it: it checks your number
+  // and asks "log another treat or wait 5 min?". Others (e.g. "recheck in 1 h") use the Clock app timer.
+  const Recheck = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins ? cap.Plugins.Recheck : null;
+  let webTimer = null;
   async function recheck (mins, why) {
     mins = Number(mins) || 15;
+    const lowCheck = !why;
     const label = '🩸 Re-check your glucose (Glyco Quest)';
     const said = mins >= 60 ? (mins / 60) + ' h' : mins + ' min';
+    if (lowCheck && Recheck) { try { await Recheck.schedule({ seconds: mins * 60 }); return 'app'; } catch (e) { /* older app build: Clock timer */ } }
     let native = false;
     if (Timer) { try { await Timer.start({ seconds: mins * 60, label }); native = true; } catch (e) { /* fall back */ } }
-    if (!native) setTimeout(() => {
-      try { if ('Notification' in window && Notification.permission === 'granted') new Notification('🩸 Re-check your glucose', { body: why || (said + ' since your low treatment.') }); } catch (e) { /* ignore */ }
-      try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) { /* ignore */ }
-      const tb = $('toasts'); if (tb) { const t = el('div', 'toast', '🩸 ' + said + ': time to re-check'); tb.appendChild(t); setTimeout(() => t.remove(), 6000); }
-    }, mins * 60 * 1000);
+    if (!native) {
+      clearTimeout(webTimer);
+      webTimer = setTimeout(() => {
+        try { if ('Notification' in window && Notification.permission === 'granted') new Notification('🩸 Re-check your glucose', { body: why || (said + ' since your low treatment.') }); } catch (e) { /* ignore */ }
+        try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) { /* ignore */ }
+        if (lowCheck) recheckSheet(); else { const tb = $('toasts'); if (tb) { const t = el('div', 'toast', '🩸 ' + said + ': time to re-check'); tb.appendChild(t); setTimeout(() => t.remove(), 6000); } }
+      }, mins * 60 * 1000);
+    }
     return native;
+  }
+  // what a recheck() result means, for the message after saving
+  const recheckSaid = (r, mins) => r === 'app' ? '⏲️ I’ll check on you in ' + (mins || 15) + ' min and ask if you’re still low.'
+    : r ? '⏲️ ' + (mins || 15) + '-minute timer set in your Clock app.' : '⏲️ I’ll remind you in ' + (mins || 15) + ' min (keep Glyco Quest open).';
+
+  // the re-check: are you still low? treat again, or give it 5 more minutes
+  function recheckSheet () {
+    const HS = window.CGMHubHomeSheets;
+    if (!HS) return;
+    const e = latest();
+    const lowMg = C.toMg(C.S.low);
+    const still = !e || e.mg < lowMg;
+    const arrow = e && C.ARROWS ? (C.ARROWS[e.dir] || '') : '';
+    HS.sheet(e ? (still ? '🩸 Still low: ' : '✅ Back up: ') + C.fmtBG(e.mg) + ' ' + arrow : '🩸 Time to re-check', (c) => {
+      c.appendChild(el('p', null, !e ? 'No new reading in the last 15 minutes. Check with a fingerstick if you can.'
+        : still ? 'You’re still under ' + C.fmtBG(lowMg) + '. Treat again, or wait 5 more minutes to see if it comes up.'
+          : 'No need to treat again. Nice work.'));
+      const row = el('div', 'hs-actions');
+      const btn = (label, cls, fn) => { const b = el('button', 'btn ' + cls, label); b.type = 'button'; b.addEventListener('click', fn); row.appendChild(b); };
+      if (still) btn('🍬 Log another treat', 'primary', () => { HS.close(); C.go('log'); if (window.CGMHubLogHub) window.CGMHubLogHub.openSheet('lowtreat'); });
+      btn(still ? '⏳ Wait 5 min' : '⏳ Check again in 5 min', still ? '' : 'primary', async () => { await recheck(5); HS.close(); HS.toast('⏳ I’ll check again in 5 min'); });
+      if (!still) btn('Done', '', () => HS.close());
+      c.appendChild(row);
+    }, 'hs-recheck');
+  }
+  // a tap on the re-check notification opens the app here
+  async function takePending () {
+    if (!Recheck) return;
+    let r = null;
+    try { r = await Recheck.takePending(); } catch (e) { return; }
+    if (!r || !r.action) return;
+    if (r.action === 'treat') { C.go('log'); if (window.CGMHubLogHub) window.CGMHubLogHub.openSheet('lowtreat'); return; }
+    if (r.action === 'recheck') { if (C.refresh) { try { await C.refresh(false); } catch (e) { /* show what we have */ } } recheckSheet(); }
+  }
+  if (Recheck) {
+    window.addEventListener('gq-action', () => setTimeout(takePending, 300));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(takePending, 300); });
+    setTimeout(takePending, 2500);
   }
   $('lt-save').addEventListener('click', async () => {
     const g = total();
@@ -205,7 +252,7 @@
     try {
       await C.apiPostTreatment(rec);
       let msg = '✅ Logged' + (g ? ' ' + g + ' g' : '') + '.';
-      if ($('lt-timer').checked && g) msg += (await recheck()) ? ' ⏲️ 15-minute timer set in your Clock app.' : ' ⏲️ I’ll remind you in 15 min (keep Glyco Quest open).';
+      if ($('lt-timer').checked && g) msg += ' ' + recheckSaid(await recheck());
       C.showMsg('lt-msg', msg, 'ok');
       C.hooks.logSaved.forEach((f) => { try { f(); } catch (err) { /* ignore */ } });
       pick = {}; sym = [];
@@ -215,5 +262,5 @@
   });
 
   C.hooks.render.push(() => { const p = document.querySelector('[data-logpanel="lowtreat"]'); if (p && !p.hidden) renderNow(); });
-  window.CGMHubLowTreat = { open, treats, recheck };
+  window.CGMHubLowTreat = { open, treats, recheck, recheckSaid, recheckSheet };
 })();

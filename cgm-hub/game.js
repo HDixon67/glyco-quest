@@ -270,7 +270,7 @@
     // 🦸 Low Hero Recovery: land in 4.5–9.0 within 45 min, no rebound over 10.5 in the 2 h after
     { base: 'lowhero', pri: 0, xp: 25, icon: '🦸', block: true, text: () => 'Low Hero: 15 g fast sugar, recheck in 15 min',
       why: (c) => 'You’re at ' + C.fmtBG(c.cur.mg) + ' · bonus if you land in ' + C.fmtBG(81) + '–' + C.fmtBG(162) + ' with no rebound',
-      action: ['⏲️ 15-min timer', () => { if (window.CGMHubLowTreat && window.CGMHubLowTreat.recheck) window.CGMHubLowTreat.recheck().then((n) => toast(n ? '⏲️ Timer set in your Clock app' : '⏲️ I’ll remind you in 15 min')); }],
+      action: ['⏲️ 15-min timer', () => { if (window.CGMHubLowTreat && window.CGMHubLowTreat.recheck) window.CGMHubLowTreat.recheck().then((n) => toast(window.CGMHubLowTreat.recheckSaid(n))); }],
       show: (c) => c.cur && c.cur.mg < 72,
       check: (c, r) => {
         if (c.now - r.t < 2 * HOUR) return false; // wait to see there's no rebound
