@@ -190,22 +190,33 @@ describe('Glyco Quest ICR / ISF verdicts (verdicts.js)', function () {
       assert.strictEqual(V.isfVerdict([low]).rows[0].clean, true);
     });
 
-    it('KNOWN ISSUE: a correction that lands exactly as the setting expects is called "too strong"', function () {
-      // 10.0 → 6.2 with 2 u and ISF 2.0: 1 u dropped 1.9, right on the setting.
-      // judge() sees it ended 3.8 below where it started (which is the point of a correction),
-      // warns, and isfVerdict() then turns any warn into "too strong ... less insulin".
+    it('a correction that lands as the setting expects: fits (it is meant to end lower)', function () {
+      // 10.0 → 6.2 with 2 u and ISF 2.0: 1 u dropped 1.9. Was wrongly called "too strong" before.
       const r = V.isfVerdict([1, 2, 3].map((d) => corr({ day: d, pre: 10, units: 2, at: [9, 7.5, 6.5, 6.2] })));
       assert.strictEqual(r.clean.length, 3);
-      assert.ok(Math.abs(r.perU - mm(1.9)) < 1e-9);
-      assert.strictEqual(r.verdict.cls, 'warn');
-      assert.match(r.verdict.text, /1 u really drops you 1\.9 \(setting says 2\.0\)\. Corrections look too strong/);
+      assert.strictEqual(r.verdict.cls, 'ok');
+      assert.match(r.verdict.text, /1 u drops you 1\.9, close to your setting of 2\.0.*fits/);
     });
 
-    it('a correction with almost no drop is close to the setting only when the ratio is in 0.75–1.25 (pins today)', function () {
-      // ends within 2.0 of the start, so judge() says ok; 1 u dropped 0.8 vs setting 2.0 → too weak
+    it('a correction with almost no drop: too weak', function () {
       const r = V.isfVerdict([1, 2, 3].map((d) => corr({ day: d, pre: 8, units: 2, at: [7.5, 6.8, 6.4, 6.4] })));
       assert.strictEqual(r.verdict.cls, 'warn');
       assert.match(r.verdict.text, /only drops you 0\.8 .*too weak/);
+    });
+
+    it('a quarter or more going low (or treated) is too strong, even if the average drop looks right', function () {
+      const ok = (d) => corr({ day: d, pre: 10, units: 2, at: [9, 7.5, 6.5, 6.2] });
+      const r = V.isfVerdict([ok(1), ok(2), ok(3), corr({ day: 4, pre: 10, units: 2, at: [8, 6, 5, 5], e: { cutTreat: true } })]);
+      assert.strictEqual(r.verdict.cls, 'warn');
+      assert.match(r.verdict.text, /1 of 4 went low.*too strong/);
+    });
+
+    it('boundaries: 0.75× and 1.25× the setting still fit', function () {
+      const one = (drop) => [1, 2, 3].map((d) => corr({ day: d, pre: 10, units: 1, at: [10, 10 - drop, 10 - drop, 10 - drop] }));
+      assert.strictEqual(V.isfVerdict(one(2.5)).verdict.cls, 'ok');
+      assert.strictEqual(V.isfVerdict(one(1.5)).verdict.cls, 'ok');
+      assert.strictEqual(V.isfVerdict(one(2.6)).verdict.cls, 'warn');
+      assert.strictEqual(V.isfVerdict(one(1.4)).verdict.cls, 'warn');
     });
 
     it('drops much more than the setting: corrections too strong', function () {
