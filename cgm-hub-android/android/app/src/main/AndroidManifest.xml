@@ -11,6 +11,7 @@
 
         <!-- home-screen widget -->
         <receiver android:name=".RecheckReceiver" android:exported="false" />
+        <receiver android:name=".BedtimeReceiver" android:exported="false" />
         <receiver android:name=".GlucoseWidget" android:exported="false" android:label="CGM Hub glucose">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

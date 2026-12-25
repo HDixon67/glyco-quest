@@ -218,6 +218,7 @@
     let r = null;
     try { r = await Recheck.takePending(); } catch (e) { return; }
     if (!r || !r.action) return;
+    if (r.action === 'alcohol') { C.go('home'); if (window.CGMHubAlcohol && window.CGMHubAlcohol.renderNudge) window.CGMHubAlcohol.renderNudge(); return; }
     if (r.action === 'treat') { C.go('log'); if (window.CGMHubLogHub) window.CGMHubLogHub.openSheet('lowtreat'); return; }
     if (r.action === 'recheck') { if (C.refresh) { try { await C.refresh(false); } catch (e) { /* show what we have */ } } recheckSheet(); }
   }

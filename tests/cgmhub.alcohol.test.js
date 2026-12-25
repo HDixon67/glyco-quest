@@ -83,4 +83,24 @@ describe('Glyco Quest alcohol (alcohol.js)', function () {
       assert.strictEqual(A.after(readings, t0 + 40 * HOUR, 4 * MG), null);
     });
   });
+
+  describe('phone reminder time', function () {
+    it('10 PM on the night you drank', function () {
+      assert.strictEqual(A.bedtimeAt(at(10, 19), at(10, 19, 5)), at(10, 22));
+    });
+    it('1 h after the last drink if that is later than 10 PM', function () {
+      assert.strictEqual(A.bedtimeAt(at(10, 21, 40), at(10, 21, 45)), at(10, 22, 40));
+      assert.strictEqual(A.bedtimeAt(at(11, 0, 30), at(11, 0, 35)), at(11, 1, 30), 'after midnight');
+    });
+    it('a drink logged after the fact still gets 10 PM if that is ahead', function () {
+      assert.strictEqual(A.bedtimeAt(at(10, 15), at(10, 20)), at(10, 22));
+    });
+    it('no reminder when that time has passed, or for drinks over 12 h ago', function () {
+      assert.strictEqual(A.bedtimeAt(at(10, 19), at(10, 23)), null);
+      assert.strictEqual(A.bedtimeAt(at(9, 19), at(10, 21)), null);
+    });
+    it('no reminder for drinks logged for later than now', function () {
+      assert.strictEqual(A.bedtimeAt(at(10, 23), at(10, 20)), null);
+    });
+  });
 });
