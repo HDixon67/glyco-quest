@@ -47,7 +47,18 @@
     return { start: start.mg, lowest: low.mg, lowestAt: low.t, hoursToLowest: (low.t - t) / HOUR, wentLow: !!firstLow, firstLowAt: firstLow ? firstLow.t : null, done: end >= t + AFTER, until: end };
   }
 
-  const api = { TYPES, typeOf, AFTER, drinksOf, isAlcohol, drinksIn, nudge, after };
+  // when the phone reminder goes off: 10 PM on the night you drank, or 1 h after your last drink if that's
+  // later. Drinks logged more than 12 h ago (or a time in the past) get no reminder: null.
+  function bedtimeAt (lastDrink, now) {
+    if (!(lastDrink <= now + 5 * MIN) || now - lastDrink > 12 * HOUR) return null;
+    const d = new Date(lastDrink);
+    if (d.getHours() < 6) d.setDate(d.getDate() - 1); // after midnight still counts as last night
+    d.setHours(22, 0, 0, 0);
+    const at = Math.max(d.getTime(), lastDrink + HOUR);
+    return at > now ? at : null;
+  }
+
+  const api = { TYPES, typeOf, AFTER, drinksOf, isAlcohol, drinksIn, nudge, after, bedtimeAt };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.CGMHubAlcohol = api;
 
@@ -125,10 +136,26 @@
     try {
       await C.apiPostTreatment({ eventType: 'Note', created_at: when.toISOString(), enteredBy: 'CGM Hub', notes: ty[1] + ' Alcohol: ' + count + ' × ' + ty[2], alcohol: { type: pick, drinks: count } });
       C.S.alcType = pick; if (C.saveSettings) C.saveSettings();
+      phoneReminder(when.getTime());
       C.showMsg('alc-msg', '✅ Saved. Alcohol can lower your glucose for up to 24 h, so watch tonight and tomorrow morning.' + (C.S.demo ? ' (demo only)' : ''), 'ok');
       await C.refresh(false);
       renderRecent(true); renderNudge();
     } catch (e) { C.showMsg('alc-msg', e.message, 'danger'); }
+  }
+
+  // Android app: a real notification at bedtime (needs the app build with Recheck.bedtime)
+  const Recheck = root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.Recheck;
+  async function phoneReminder (drinkAt) {
+    if (!Recheck || !Recheck.bedtime) return;
+    const now = Date.now();
+    const last = Math.max(drinkAt, ...C.treatments.filter(isAlcohol).map((t) => t.t).filter((t) => t <= now + 5 * MIN));
+    const at = bedtimeAt(last, now);
+    if (!at) return;
+    const total = C.treatments.filter((t) => isAlcohol(t) && last - t.t <= 12 * HOUR && t.t <= last).reduce((a, t) => a + drinksOf(t), 0) || count;
+    try {
+      await Recheck.bedtime({ at, title: '🍷 Before bed: ' + total + (total === 1 ? ' drink' : ' drinks') + ' tonight',
+        text: 'Alcohol can drop you hours later, often overnight. Have a snack with some carbs, check you’re not trending down, and keep your Libre low alarm on.' });
+    } catch (e) { /* older app build: the Home card still shows */ }
   }
 
   function renderNudge () {
@@ -144,7 +171,11 @@
     $('alc-minus').addEventListener('click', () => { count = Math.max(1, count - 1); renderPick(); });
     $('alc-plus').addEventListener('click', () => { count = Math.min(20, count + 1); renderPick(); });
     $('alc-save').addEventListener('click', save);
-    $('alc-nudge-ok').addEventListener('click', () => { const n = nudge(C.treatments, Date.now(), 0); if (n) localStorage.setItem(NUDGE_KEY, String(n.last)); renderNudge(); });
+    $('alc-nudge-ok').addEventListener('click', () => {
+      const n = nudge(C.treatments, Date.now(), 0); if (n) localStorage.setItem(NUDGE_KEY, String(n.last));
+      if (Recheck && Recheck.cancelBedtime) Recheck.cancelBedtime().catch(() => {});
+      renderNudge();
+    });
     $('alc-nudge-chart').addEventListener('click', () => { const t = C.treatments.filter(isAlcohol).sort((a, b) => b.t - a.t)[0]; if (t) chart(t); });
     C.hooks.render.push(renderNudge);
     setInterval(renderNudge, 10 * MIN);
