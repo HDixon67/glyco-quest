@@ -67,7 +67,10 @@ const server = http.createServer((req, res) => {
       if (f) for (let m = 0; m <= 6 * 60; m += 5) list.push({ date: now - m * 60e3, sgv: Math.round(f(m)), direction: DIRS[scenario] || 'Flat' });
       return route.fulfill({ json: list });
     }
-    if (/treatments/.test(u)) return route.fulfill({ json: /eventType/.test(decodeURIComponent(u)) ? [] : treatments });
+    if (/treatments/.test(u)) {
+      const et = /find\[eventType\]=([^&]+)/.exec(decodeURIComponent(u));
+      return route.fulfill({ json: et ? treatments.filter((t) => t.eventType === decodeURIComponent(et[1].replace(/\+/g, ' '))) : treatments });
+    }
     return route.fulfill({ json: {} });
   });
 
