@@ -1,0 +1,86 @@
+'use strict';
+/* Glyco Quest alcohol (alcohol.js): what counts as a drink, the bedtime card, and the 24 h after. */
+const assert = require('assert');
+const A = require('../cgm-hub/alcohol.js');
+
+const MG = 18.0182, MIN = 60000, HOUR = 60 * MIN;
+const at = (d, h, m) => new Date(2026, 11, d, h, m || 0).getTime(); // local time
+const drink = (t, n, type) => ({ t, raw: { alcohol: { type: type || 'wine', drinks: n } }, carbs: 0, insulin: 0, eventType: 'Note' });
+
+describe('Glyco Quest alcohol (alcohol.js)', function () {
+  it('a drink is a note with alcohol drinks above 0; carbs are never added', function () {
+    assert.strictEqual(A.drinksOf(drink(0, 2)), 2);
+    assert.strictEqual(A.isAlcohol({ t: 0, raw: { notes: 'wine' } }), false);
+    assert.strictEqual(A.isAlcohol(drink(0, 0)), false);
+    assert.strictEqual(drink(0, 3).carbs, 0);
+  });
+
+  it('adds up drinks in a time window', function () {
+    const trs = [drink(at(1, 19), 2), drink(at(1, 21), 1, 'beer'), drink(at(2, 19), 4), { t: at(1, 20), carbs: 30, raw: {} }];
+    assert.strictEqual(A.drinksIn(trs, at(1, 0), at(1, 23, 59)), 3);
+  });
+
+  it('every drink type has an icon and a name; unknown types fall back to "Drink"', function () {
+    for (const [k, ic, name] of A.TYPES) assert.ok(k && ic && name);
+    assert.strictEqual(A.typeOf('mead')[2], 'Drink');
+  });
+
+  describe('bedtime card', function () {
+    const trs = [drink(at(10, 19), 2), drink(at(10, 21, 30), 1)];
+    it('shows from 8 PM to 6 AM when you drank in the last 12 h, with the total', function () {
+      const n = A.nudge(trs, at(10, 23));
+      assert.strictEqual(n.drinks, 3);
+      assert.strictEqual(n.last, at(10, 21, 30));
+      assert.ok(A.nudge(trs, at(11, 2)), 'still there at 2 AM');
+      assert.ok(A.nudge(trs, at(10, 20)), 'starts at 8 PM');
+    });
+    it('not in the daytime', function () {
+      assert.strictEqual(A.nudge(trs, at(10, 19, 59)), null);
+      assert.strictEqual(A.nudge(trs, at(11, 6)), null);
+    });
+    it('not if the drinks were more than 12 h ago, or nothing was logged', function () {
+      assert.strictEqual(A.nudge([drink(at(10, 9), 2)], at(10, 22)), null);
+      assert.strictEqual(A.nudge([], at(10, 22)), null);
+    });
+    it('drinks logged for later are ignored until their time', function () {
+      assert.strictEqual(A.nudge([drink(at(10, 23), 1)], at(10, 22)), null);
+    });
+    it('"Got it" hides it, but a new drink after that brings it back', function () {
+      assert.strictEqual(A.nudge(trs, at(10, 23), at(10, 21, 30)), null);
+      const more = trs.concat(drink(at(10, 23, 15), 1));
+      assert.strictEqual(A.nudge(more, at(10, 23, 30), at(10, 21, 30)).drinks, 4);
+    });
+  });
+
+  describe('the 24 h after a drink', function () {
+    // every 15 min from 9 PM: 7.0, dips to 3.8 at 3 AM, back to 6
+    const t0 = at(10, 21);
+    const readings = [];
+    for (let i = 0; i <= 24 * 4; i++) {
+      const t = t0 + i * 15 * MIN, h = i / 4;
+      const v = h < 6 ? 7 - (3.2 * h) / 6 : h < 8 ? 3.8 + (h - 6) : 6;
+      readings.push({ t, mg: v * MG });
+    }
+    it('finds the lowest point, when, and whether it went low', function () {
+      const a = A.after(readings, t0, 4 * MG, t0 + 30 * HOUR);
+      assert.ok(Math.abs(a.lowest - 3.8 * MG) < 1e-9);
+      assert.strictEqual(a.lowestAt, at(11, 3));
+      assert.strictEqual(a.hoursToLowest, 6);
+      assert.strictEqual(a.wentLow, true);
+      assert.ok(Math.abs(a.start - 7 * MG) < 1e-9);
+      assert.strictEqual(a.done, true);
+    });
+    it('only looks 24 h ahead', function () {
+      const late = readings.concat({ t: t0 + 25 * HOUR, mg: 2.5 * MG });
+      assert.ok(Math.abs(A.after(late, t0, 4 * MG, t0 + 30 * HOUR).lowest - 3.8 * MG) < 1e-9);
+    });
+    it('before 24 h have passed it says it is still watching', function () {
+      const a = A.after(readings, t0, 4 * MG, t0 + 2 * HOUR);
+      assert.strictEqual(a.done, false);
+      assert.strictEqual(a.wentLow, false);
+    });
+    it('no readings after: null', function () {
+      assert.strictEqual(A.after(readings, t0 + 40 * HOUR, 4 * MG), null);
+    });
+  });
+});
