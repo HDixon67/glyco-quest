@@ -151,7 +151,7 @@
     try {
       for (const x of ready) {
         try {
-          await C.apiPostTreatment(x.payload);
+          await C.apiPostTreatment(x.payload, { unique: true });
           outSave(outLoad().filter((y) => y.id !== x.id)); sent++;
         } catch (e) { err = e; break; }
       }
@@ -568,14 +568,23 @@
     answerMiss([...new Set(items.map((x) => x.m.name))], how);
     missState.items = missState.items.filter((x) => !items.includes(x));
     renderMissCheck();
+    const left = items.slice();
     try {
       for (const { m, time } of items) {
         await C.apiPostTreatment(how === 'took'
           ? { eventType: 'Medication', created_at: at(time), enteredBy: 'CGM Hub', notes: [m.name, m.dose].filter(Boolean).join(' '), medName: m.name, medDose: m.dose || '', medType: m.type || 'medication', medAmount: m.amount || '', medForm: m.form || '', backfilled: true }
-          : { eventType: 'Note', created_at: at(time), enteredBy: 'CGM Hub', notes: 'Missed: ' + [m.name, m.dose].filter(Boolean).join(' '), medMissed: m.name });
+          : { eventType: 'Note', created_at: at(time), enteredBy: 'CGM Hub', notes: 'Missed: ' + [m.name, m.dose].filter(Boolean).join(' '), medMissed: m.name }, { unique: true });
+        left.shift();
       }
       if (window.CGMHubHomeSheets && window.CGMHubHomeSheets.toast) window.CGMHubHomeSheets.toast(how === 'took' ? '✓ Logged for yesterday' : 'Noted as missed');
-    } catch (e) { if (window.CGMHubHomeSheets && window.CGMHubHomeSheets.toast) window.CGMHubHomeSheets.toast('Couldn’t save: ' + e.message); }
+    } catch (e) {
+      // put back what didn't save, so the question comes back instead of the answer being lost
+      const st = missStore(), day = missState.day;
+      if (st[day]) { for (const x of left) delete st[day][x.m.name]; missSave(st); }
+      missState.items = missState.items.concat(left.filter((x) => !missState.items.includes(x)));
+      renderMissCheck();
+      if (window.CGMHubHomeSheets && window.CGMHubHomeSheets.toast) window.CGMHubHomeSheets.toast('Couldn’t save: ' + e.message + '. Try again when you’re online.');
+    }
   }
   function renderMissCheck () {
     const box = $('med-miss');

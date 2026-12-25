@@ -152,7 +152,12 @@
     if (!res.ok) throw new Error('Nightscout error ' + res.status);
     return res.json();
   }
-  async function apiPostTreatment (t) {
+  // Nightscout keeps only one log per eventType + exact created_at. opts.unique gives the log its own time
+  // (uniqtime.js) so logs saved together (meds) can't overwrite each other. Not the default: the food and
+  // health importers rely on re-sending the same created_at to update a log in place.
+  const sentTimes = new Set();
+  async function apiPostTreatment (t, opts) {
+    if (opts && opts.unique && window.CGMHubUniqTime) t = window.CGMHubUniqTime.uniqueTime(t, sentTimes);
     if (S.demo) { demoStore.treatments.unshift(Object.assign({ _id: 'demo' + Date.now() }, t)); return; }
     const res = await fetch(apiUrl('/api/v1/treatments'), {
       method: 'POST',
