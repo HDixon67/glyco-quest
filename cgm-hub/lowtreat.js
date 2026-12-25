@@ -171,9 +171,12 @@
     const lowCheck = !why;
     const label = '🩸 Re-check your glucose (Glyco Quest)';
     const said = mins >= 60 ? (mins / 60) + ' h' : mins + ' min';
-    if (lowCheck && Recheck) { try { await Recheck.schedule({ seconds: mins * 60 }); return 'app'; } catch (e) { /* older app build: Clock timer */ } }
+    // low checks: the app's "Still low?" pop-up AND the Clock timer (a ringing timer is much harder to miss)
+    let app = false;
+    if (lowCheck && Recheck) { try { await Recheck.schedule({ seconds: mins * 60 }); app = true; } catch (e) { /* older app build: Clock timer only */ } }
     let native = false;
     if (Timer) { try { await Timer.start({ seconds: mins * 60, label }); native = true; } catch (e) { /* fall back */ } }
+    if (app) return native ? 'both' : 'app';
     if (!native) {
       clearTimeout(webTimer);
       webTimer = setTimeout(() => {
@@ -185,7 +188,8 @@
     return native;
   }
   // what a recheck() result means, for the message after saving
-  const recheckSaid = (r, mins) => r === 'app' ? '⏲️ I’ll check on you in ' + (mins || 15) + ' min and ask if you’re still low.'
+  const recheckSaid = (r, mins) => r === 'both' ? '⏲️ ' + (mins || 15) + '-minute timer set in your Clock app, and I’ll ask if you’re still low when it’s up.'
+    : r === 'app' ? '⏲️ I’ll check on you in ' + (mins || 15) + ' min and ask if you’re still low.'
     : r ? '⏲️ ' + (mins || 15) + '-minute timer set in your Clock app.' : '⏲️ I’ll remind you in ' + (mins || 15) + ' min (keep Glyco Quest open).';
 
   // the re-check: are you still low? treat again, or give it 5 more minutes
