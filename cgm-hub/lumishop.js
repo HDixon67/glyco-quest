@@ -45,6 +45,8 @@
   const LAYERS = ['starlight-cape', 'raincoat', 'scarf', 'headphones', 'crown', 'shades', 'wand', 'lantern', 'juice-box'];
   const Z = { outfit: 3, head: 4, face: 6, held: 7 };
   const ZI = { crown: 5 };
+  // items split in two: a back piece behind Lumi (img/layer-<id>-back.webp) + the front piece above her
+  const BACKS = ['starlight-cape'];
   // shop categories and wardrobe tabs group the smaller slots
   const GROUP = { head: 'head', face: 'face', outfit: 'outfit', held: 'held', camp: 'camp' };
   const CATS = [['all', 'All'], ['head', '🎩 Head'], ['face', '👓 Face'], ['outfit', '🧣 Neck & back'], ['held', '🪄 Hand'], ['camp', '⛺ Camp'], ['perks', '❄️ Perks']];
@@ -108,7 +110,7 @@
     function avatar (b, big) {
       const box = el('div', 'ls-ava' + (big ? ' big' : ''));
       box.appendChild(art('lumi-base', '🌱', 'ls-base'));
-      for (const it of worn(b)) { const layer = LAYERS.includes(it.id); const w = art(layer ? 'layer-' + it.id : it.img, it.emoji, (layer ? 'ls-layer' : 'ls-wear') + ' s-' + it.slot + ' i-' + it.id); w.style.zIndex = ZI[it.id] || Z[it.slot] || 4; box.appendChild(w); }
+      for (const it of worn(b)) { const layer = LAYERS.includes(it.id); const w = art(layer ? 'layer-' + it.id : it.img, it.emoji, (layer ? 'ls-layer' : 'ls-wear') + ' s-' + it.slot + ' i-' + it.id); w.style.zIndex = ZI[it.id] || Z[it.slot] || 4; box.appendChild(w); if (BACKS.includes(it.id)) { const bk = art('layer-' + it.id + '-back', '', 'ls-layer s-back'); bk.style.zIndex = 1; box.appendChild(bk); } }
       if (b.camp.length) { const c = el('div', 'ls-camp'); for (const id of b.camp.slice(0, 5)) { const it = BY_ID[id]; if (it) c.appendChild(art(it.img, it.emoji, 'ls-campitem')); } box.appendChild(c); }
       return box;
     }
