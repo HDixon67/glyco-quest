@@ -729,7 +729,11 @@
     $('co-input').addEventListener('focus', () => setTimeout(() => { fit(); $('co-input').scrollIntoView({ block: 'nearest' }); }, 300));
     $('co-input').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send($('co-input').value); } });
     document.querySelectorAll('#coach-modal [data-ask]').forEach((b) => b.addEventListener('click', () => send(b.dataset.ask, b.textContent)));
-    $('co-photo').addEventListener('click', () => $('co-file').click());
+    // camera or gallery (photopick.js): the chosen photo goes through the same path as the file input
+    $('co-photo').addEventListener('click', () => {
+      if (!window.CGMHubPhoto) { $('co-file').click(); return; }
+      window.CGMHubPhoto.pick((f) => { const dt = new DataTransfer(); dt.items.add(f); $('co-file').files = dt.files; $('co-file').dispatchEvent(new Event('change')); });
+    });
     $('co-file').addEventListener('change', async () => {
       const f = $('co-file').files[0]; $('co-file').value = '';
       if (!f) return;

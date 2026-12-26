@@ -2059,6 +2059,12 @@ body.gq-dataonly .gq-playonly { display: none; }
 .gq-sugg .gq-acts { display: grid; grid-template-columns: 1fr 1fr; }
 .gq-sugg .gq-acts .btn { min-height: 44px; white-space: nowrap; }
 
+/* 📷 photo chooser (photopick.js) */
+.photo-pick { z-index: 1200; }
+.photo-pick-card { display: flex; flex-direction: column; gap: 10px; max-width: 360px; margin: auto auto 16px; }
+.photo-pick-card .btn { min-height: 52px; font-size: 1.05rem; }
+.photo-pick-card .link { min-height: 44px; }
+
 /* ---- Goals & Quests redesign (stacked page, like the mockup) ---- */
 .gq-page { background: var(--gq-bg); color: var(--gq-ink); border-radius: 18px; padding: 14px 12px 12px; margin: 0 0 12px;
   --gq-bg: #FAF8F5; --gq-card: #FFFFFF; --gq-line: #EFEAE2; --gq-ink: #5C4033; --gq-sub: #8C7365; --gq-mint: #B8E4C9; --gq-honey: #FCE28B; --gq-coral: #F28B82; }
