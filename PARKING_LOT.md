@@ -5,6 +5,7 @@ Add with "park this: …". Ask "what's in the parking lot?" anytime.
 
 ## Parked
 
+- [ ] **App Store / public release readiness** (parked Dec 26, 2026; separate from feature work): Health Canada / FDA rules for diabetes apps (anything near dosing), app store medical-app policies, each user needs their own Nightscout (or another data source), Claude API keys can't live in the app (needs a small server), privacy policy + data handling, onboarding for strangers.
 - [ ] **AI label reader backup** (fits under Plate photo below) — use the Claude API (Haiku) when the on-device photo reading struggles. Needs an Anthropic API key (Claude Console, prepaid). About $0.0003 per scan.
 - [ ] **Explore: 3.6 vs 2.9** — headline and table show different numbers. Pick one: lowest point (recommended), end value, or show both.
 - [ ] **Relabel the top strip "by 1h…"** — wording is unclear.
