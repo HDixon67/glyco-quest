@@ -98,8 +98,8 @@
     // Lumi with what she's wearing, layered (emoji until the art arrives)
     function avatar (b, big) {
       const box = el('div', 'ls-ava' + (big ? ' big' : ''));
-      box.appendChild(art('lumi', '🌱', 'ls-base'));
-      for (const it of worn(b)) { const w = art(it.img, it.emoji, 'ls-wear s-' + it.slot); box.appendChild(w); }
+      box.appendChild(art('lumi-base', '🌱', 'ls-base'));
+      for (const it of worn(b)) { const w = art(it.img, it.emoji, 'ls-wear s-' + it.slot + ' i-' + it.id); box.appendChild(w); }
       if (b.camp.length) { const c = el('div', 'ls-camp'); for (const id of b.camp.slice(0, 5)) { const it = BY_ID[id]; if (it) c.appendChild(art(it.img, it.emoji, 'ls-campitem')); } box.appendChild(c); }
       return box;
     }

@@ -2186,3 +2186,13 @@ body.gq-dataonly .gq-playonly { display: none; }
 .ls-tabs .btn { flex: 1; }
 .ls-sheet .gq-big { margin-top: 6px; }
 body.gq-dataonly .ls-ava, body.gq-dataonly .ls-me { display: none; }
+/* per-item fit on Lumi (art in img/item-*.webp) */
+.ls-wear.s-held { top: 48%; right: 10%; width: 28%; height: 28%; }
+.ls-wear.s-outfit { top: 50%; left: 31%; width: 38%; height: 38%; }
+.ls-wear.i-shades { top: 29%; left: 30%; width: 40%; height: 40%; }
+.ls-wear.i-headphones { top: 3%; left: 24%; width: 52%; height: 52%; }
+.ls-wear.i-flower-crown, .ls-wear.i-rainbow-aura { top: 0; left: 28%; width: 44%; height: 30%; }
+.ls-wear.i-sprout-leaf { top: 6%; left: 52%; width: 24%; height: 24%; }
+.ls-wear.i-bow { top: 4%; left: 52%; width: 28%; height: 28%; }
+.ls-wear.i-starlight-cape, .ls-wear.i-raincoat { top: 44%; left: 24%; width: 52%; height: 52%; z-index: -0; }
+.ls-item-art { transform: scale(1.25); }
