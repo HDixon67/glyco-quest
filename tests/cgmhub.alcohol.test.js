@@ -103,4 +103,35 @@ describe('Glyco Quest alcohol (alcohol.js)', function () {
       assert.strictEqual(A.bedtimeAt(at(10, 23), at(10, 20)), null);
     });
   });
+
+  describe('drinks with carbs (one log with Food & Bolus)', function () {
+    it('carbs for N cans of a saved drink', function () {
+      assert.strictEqual(A.carbsFor({ carbs: 14.5 }, 2), 29);
+      assert.strictEqual(A.carbsFor({ carbs: 0 }, 3), 0);
+      assert.strictEqual(A.carbsFor(null, 1), 0);
+    });
+    it('the food line names the drink, with a count when more than one', function () {
+      assert.strictEqual(A.foodName('Dillon’s Gin Cocktail', 1), 'Dillon’s Gin Cocktail');
+      assert.strictEqual(A.foodName('Dillon’s Gin Cocktail', 2), '2 × Dillon’s Gin Cocktail');
+    });
+    it('the drink goes on the Food & Bolus log that has its carbs and names it, and nowhere else', function () {
+      const p = { type: 'cocktail', drinks: 2, name: 'Dillon’s Gin Cocktail' };
+      const meal = { eventType: 'Meal Bolus', carbs: 29, insulin: 2, notes: '2 × Dillon’s Gin Cocktail' };
+      assert.strictEqual(A.attach(meal, p), true);
+      assert.deepStrictEqual(meal.alcohol, { type: 'cocktail', drinks: 2, name: 'Dillon’s Gin Cocktail' });
+      assert.strictEqual(A.drinksOf({ raw: meal }), 2, 'it counts as 2 drinks for the bedtime card and charts');
+      const other = { eventType: 'Meal Bolus', carbs: 60, insulin: 6, notes: 'Pasta' };
+      assert.strictEqual(A.attach(other, p), false);
+      assert.strictEqual(other.alcohol, undefined);
+      assert.strictEqual(A.attach({ eventType: 'Correction Bolus', insulin: 1, notes: '2 × Dillon’s Gin Cocktail' }, p), false, 'no carbs, no drink');
+    });
+    it('My drinks: newest first, one per name, keeps the carbs', function () {
+      let l = A.addDrink([], { name: 'Dillon’s Gin Cocktail', type: 'cocktail', carbs: 14.5, serv: '355 ml' });
+      l = A.addDrink(l, { name: 'Nutrl', type: 'cider', carbs: 0 });
+      l = A.addDrink(l, { name: 'dillon’s gin cocktail', type: 'cocktail', carbs: 15 });
+      assert.deepStrictEqual(l.map((d) => [d.name, d.carbs]), [['dillon’s gin cocktail', 15], ['Nutrl', 0]]);
+      assert.strictEqual(A.addDrink(l, { name: '  ', carbs: 5 }).length, 2);
+      assert.strictEqual(A.addDrink([], { name: 'X', type: 'nonsense', carbs: 1 })[0].type, 'cider');
+    });
+  });
 });
