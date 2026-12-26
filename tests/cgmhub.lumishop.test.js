@@ -6,7 +6,7 @@ describe('Lumi shop', function () {
   const it_ = (id) => L.BY_ID[id];
   it('has unique ids, a slot and a price or level for every item', function () {
     assert.strictEqual(new Set(L.CATALOG.map((x) => x.id)).size, L.CATALOG.length);
-    for (const x of L.CATALOG) assert.ok(['head', 'face', 'neck', 'outfit', 'held', 'camp'].includes(x.slot), x.id);
+    for (const x of L.CATALOG) assert.ok(['head', 'face', 'outfit', 'held', 'camp'].includes(x.slot), x.id);
   });
   it('free items are owned; priced ones are bought; level ones unlock by level', function () {
     const b = L.buddy({});
@@ -39,10 +39,17 @@ describe('Lumi shop', function () {
     assert.strictEqual(L.action(b, it_('top-hat'), 12, 0), 'wear');
     assert.strictEqual(L.action(b, it_('headphones'), 12, 0), 'short');
   });
-  it('glasses, scarf, cape, hat and wand can all be worn together', function () {
+  it('one item per type: a cape swaps out the scarf, a crown swaps out headphones', function () {
     let b = L.buddy({});
-    for (const id of ['shades', 'scarf', 'starlight-cape', 'crown', 'wand']) b = L.apply(b, it_(id), 'wear');
-    assert.deepStrictEqual(L.worn(b).map((x) => x.id).sort(), ['crown', 'scarf', 'shades', 'starlight-cape', 'wand']);
+    for (const id of ['shades', 'scarf', 'headphones', 'wand']) b = L.apply(b, it_(id), 'wear');
+    assert.strictEqual(L.swapped(b, it_('starlight-cape')).id, 'scarf');
+    b = L.apply(b, it_('starlight-cape'), 'wear');
+    b = L.apply(b, it_('crown'), 'wear');
+    assert.deepStrictEqual(L.worn(b).map((x) => x.id).sort(), ['crown', 'shades', 'starlight-cape', 'wand']);
+    assert.strictEqual(L.swapped(b, it_('tent')), null);
     for (const id of L.LAYERS) assert.ok(L.BY_ID[id], id);
+  });
+  it('an old save with a scarf in the neck slot keeps wearing it', function () {
+    assert.strictEqual(L.buddy({ lumi: { neck: 'scarf' } }).outfit, 'scarf');
   });
 });

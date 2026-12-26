@@ -2200,3 +2200,5 @@ body.gq-dataonly .ls-ava, body.gq-dataonly .ls-me { display: none; }
 .ls-ava .ls-base { inset: 0; width: 100%; height: 100%; z-index: 2; }
 .ls-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .ls-layer.ls-emo { display: none; }
+.ls-slot { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--gq-sub, #8C7365); }
+.ls-tabs .btn { padding-left: 4px; padding-right: 4px; }
