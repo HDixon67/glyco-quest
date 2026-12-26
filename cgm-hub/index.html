@@ -550,7 +550,11 @@
       </div>
       <div class="gq-shop gq-page" id="gq-shop" hidden>
         <div class="gq-head"><button class="link" id="gq-shop-back" type="button" aria-label="Back to goals">‹ Back</button><h1>Lumi’s XP Shop</h1></div>
-      <div class="card spoon-card" id="spoon-row"></div>
+        <div id="ls-top"></div>
+        <div class="chips ls-chips" id="ls-chips" role="tablist" aria-label="Shop categories"></div>
+        <div class="ls-grid" id="ls-grid"></div>
+        <details class="gq-fold ls-more">
+          <summary>✨ Today’s XP and badges</summary>
       <div class="card">
         <h2>✨ Today’s XP</h2>
         <ul class="ob-list" id="xp-list"></ul>
@@ -572,18 +576,20 @@
         </details>
       </div>
       <div class="card">
+        <h2>🏅 Badges</h2>
+        <div class="badges" id="badges"></div>
+      </div>
+        </details>
+      </div>
+      <!-- the old game pieces: still run (XP history, journey rewards) but are no longer shown -->
+      <div id="gq-legacy" hidden>
+      <div class="card spoon-card" id="spoon-row"></div>
+      <div class="card">
         <h2>👗 Wardrobe</h2>
         <div class="wardrobe" id="wardrobe"></div>
         <h3 class="camp-h">🏕️ Camp items</h3>
         <div class="wardrobe" id="camp-items"></div>
       </div>
-      <div class="card">
-        <h2>🏅 Badges</h2>
-        <div class="badges" id="badges"></div>
-      </div>
-      </div>
-      <!-- the old game pieces: still run (XP history, journey rewards) but are no longer shown -->
-      <div id="gq-legacy" hidden>
       <div class="card game-pet">
         <div class="card-head"><h2>🐾 Your buddy</h2><button class="link" id="pet-edit" type="button">✏️ Change</button></div>
         <div id="game-pet"></div>
@@ -1129,6 +1135,7 @@
   <script src="visits.js"></script>
   <script src="goalstore.js"></script>
   <script src="goalsui.js"></script>
+  <script src="lumishop.js"></script>
   <script src="impact.js"></script>
   <script src="label.js"></script>
   <script src="coach.js"></script>

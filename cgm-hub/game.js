@@ -712,6 +712,7 @@
     renderSide(lastSide);
     if (!$('view-game').hidden) renderGameView(s, mood, msg);
     if (window.CGMHubGoalsUI) window.CGMHubGoalsUI.renderFooter();
+    if (window.CGMHubLumiShop && window.CGMHubLumiShop.render && $('gq-shop') && !$('gq-shop').hidden) window.CGMHubLumiShop.render();
   }
 
   function levelUp (L, unlocked) {
