@@ -71,6 +71,8 @@
     if (g.evidence) out.evidence = Object.assign({}, g.evidence);
     if (g.origin) out.origin = String(g.origin);
     if (g.archivedAt) out.archivedAt = Number(g.archivedAt);
+    if (g.activeSince) out.activeSince = Number(g.activeSince);
+    if (out.stage === 'active' && !out.activeSince) out.activeSince = out.created;
     return out;
   }
   // two goals about the same thing (used to avoid duplicate suggestions)
@@ -140,7 +142,8 @@
   function fromExperiment (ex) {
     if (!ex || ex.finished || !ex.id) return null;
     const tr = Object.assign({}, EXP_TRIGGER[ex.id] || inferTrigger(ex.title));
-    return normalize({ id: 'exp-' + ex.id + '-' + (ex.start || ''), title: ex.title || labelFor(tr), source: 'insight_flagged', stage: 'active', trigger: tr, origin: 'experiment', lookingFor: ex.text || '' });
+    const since = ex.start ? new Date(ex.start + 'T00:00').getTime() : undefined;
+    return normalize({ id: 'exp-' + ex.id + '-' + (ex.start || ''), activeSince: since, created: since, title: ex.title || labelFor(tr), source: 'insight_flagged', stage: 'active', trigger: tr, origin: 'experiment', lookingFor: ex.text || '' });
   }
   // saved goals win over goals folded in from visits / experiments with the same id
   function merge (saved, derived) {
@@ -210,11 +213,13 @@
   const count = (h, v) => h.filter((x) => x.hit === v).length;
 
   // ---------------------------------------------------------------- status + summary
-  // tamed: the trigger didn't happen on 10+ of the last 14 days → ask "Archive it?" (never automatic)
+  // tamed: since the goal started, the trigger didn't happen on 10+ of the last 14 days → ask "Archive it?" (never automatic)
   // needs_review: the review date has passed · improving: fewer days with it this week than last · else watching
+  // (only days since the goal started count toward tamed, so a goal can't start out tamed)
   function statusOf (goal, hist, now) {
     const h = hist.slice(-14);
-    if (count(h, false) >= 10) return 'tamed';
+    const since = goal.activeSince != null ? dayStart(goal.activeSince) : -Infinity;
+    if (count(h.filter((x) => x.day >= since), false) >= 10) return 'tamed';
     const rd = goal.appointmentRef && goal.appointmentRef.reviewDate;
     if (rd && rd <= now) return 'needs_review';
     const last = h.slice(-7), prev = h.slice(-14, -7);
@@ -324,10 +329,31 @@
     return { done, target: quest.target, of: quest.of, complete: done >= quest.target };
   }
 
+  // the last 7 days of a quest, oldest first: [{ day, done, before }] (before = the goal wasn't active yet)
+  // tapped(day0) answers manual quests; auto quests check your logs
+  function questWeek (quest, goal, now, trs, tapped, opts) {
+    const today = dayStart(now), since = dayStart(goal.activeSince || goal.created || now);
+    const out = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today); d.setDate(d.getDate() - i); const d0 = d.getTime();
+      const before = d0 < since;
+      let done = false;
+      if (!before) { const a = questDone(quest, d0, trs, opts); done = a === null ? !!(tapped && tapped(d0)) : a; }
+      out.push({ day: d0, done: !!done, before });
+    }
+    return out;
+  }
+  // your usual long-acting time (minutes after midnight): the median of the last 14 days, or null
+  function usualBasalMin (trs, now) {
+    const m = trs.filter((t) => isBasal(t) && t.insulin > 0 && now - t.t <= 14 * DAY && t.t <= now).map((t) => { const d = new Date(t.t); return d.getHours() * 60 + d.getMinutes(); }).sort((a, b) => a - b);
+    return m.length >= 3 ? m[m.length >> 1] : null;
+  }
+
   // ---------------------------------------------------------------- lifecycle
   // archiving or pausing a goal pauses its quest (quests only exist for active goals)
   function setStage (goal, stage, now) {
-    const g = normalize(Object.assign({}, goal, { stage: pick(stage, STAGES, goal.stage), updated: now || Date.now() }));
+    const next = pick(stage, STAGES, goal.stage);
+    const g = normalize(Object.assign({}, goal, { stage: next, updated: now || Date.now() }, next === 'active' && goal.stage !== 'active' ? { activeSince: now || Date.now() } : {}));
     if (g.stage === 'archived') g.archivedAt = now || Date.now();
     return g;
   }
@@ -343,7 +369,7 @@
 
   const api = {
     TYPE, SCOPES, STAGES, STATUSES, PARAMS, WINDOWS, labelFor, normalize, keyOf, toTreatment, fromTreatments,
-    inferTrigger, fromVisits, fromExperiment, merge, dayHit, history, statusOf, summary, detect, questFor, questDone, progress, setStage, visitPrep,
+    inferTrigger, fromVisits, fromExperiment, merge, dayHit, history, statusOf, summary, detect, questFor, questDone, questWeek, usualBasalMin, progress, setStage, visitPrep,
     isMeal, isCorrection, isTreat, isBasal,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CGMHubGoals = api;

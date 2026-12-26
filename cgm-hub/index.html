@@ -535,18 +535,27 @@
     </section>
 
     <section class="view" id="view-game" data-view="game" hidden>
-      <div class="card game-pet">
-        <div class="card-head"><h2>🐾 Your buddy</h2><button class="link" id="pet-edit" type="button">✏️ Change</button></div>
-        <div id="game-pet"></div>
-        <div id="pet-pick" hidden>
-          <h2>Choose your buddy</h2>
-          <div class="wardrobe" id="species"></div>
-          <label class="field"><span>Name</span><input type="text" id="pet-name-in" maxlength="20" placeholder="e.g. Biscuit"></label>
-          <button class="btn primary" id="pet-save" type="button">Save</button>
+      <div class="gq-hub" id="gq-hub">
+        <div class="gq-seg" role="tablist" aria-label="Goals or quests">
+          <button id="gq-seg-goals" class="on" type="button" role="tab" aria-selected="true">Active Goals <span class="gq-count" id="gq-sugg-count" hidden></span></button>
+          <button id="gq-seg-quests" type="button" role="tab" aria-selected="false">Current Quests</button>
+        </div>
+        <div id="gq-pane-goals" role="tabpanel">
+          <div class="gq-actions">
+            <button class="btn slim" id="gq-add-btn" type="button">＋ Add concern</button>
+            <button class="btn slim" id="gq-sugg-btn" type="button">💡 Suggested</button>
+            <button class="btn slim" id="gq-prep-btn" type="button">🩺 Visit prep</button>
+          </div>
+          <div id="gq-goal-list"></div>
+          <button class="link small gq-prep-line" id="gq-prep-line" type="button" hidden></button>
+        </div>
+        <div id="gq-pane-quests" role="tabpanel" hidden>
+          <div id="gq-quest-list"></div>
         </div>
       </div>
+      <details class="gq-fold" id="gq-extras">
+        <summary>✨ Daily extras <span class="muted small">quests, side quests, journey</span></summary>
       <div class="cycle-stats" id="game-streak"></div>
-      <div class="card spoon-card" id="spoon-row"></div>
       <div class="card journey-card" id="journey-card"></div>
       <div class="card exp-card" id="exp-card" hidden></div>
       <div class="card boss-card" id="boss-card" hidden></div>
@@ -563,6 +572,20 @@
         <div id="side-list"></div>
         <button class="link" id="side-more" type="button" hidden>Show all</button>
       </div>
+      </details>
+      <details class="gq-fold gq-playonly" id="gq-buddy">
+        <summary>🐾 Buddy, XP &amp; shop</summary>
+      <div class="card game-pet">
+        <div class="card-head"><h2>🐾 Your buddy</h2><button class="link" id="pet-edit" type="button">✏️ Change</button></div>
+        <div id="game-pet"></div>
+        <div id="pet-pick" hidden>
+          <h2>Choose your buddy</h2>
+          <div class="wardrobe" id="species"></div>
+          <label class="field"><span>Name</span><input type="text" id="pet-name-in" maxlength="20" placeholder="e.g. Biscuit"></label>
+          <button class="btn primary" id="pet-save" type="button">Save</button>
+        </div>
+      </div>
+      <div class="card spoon-card" id="spoon-row"></div>
       <div class="card">
         <h2>✨ Today’s XP</h2>
         <ul class="ob-list" id="xp-list"></ul>
@@ -593,6 +616,8 @@
         <h2>🏅 Badges</h2>
         <div class="badges" id="badges"></div>
       </div>
+      </details>
+      <div class="gq-footer" id="gq-footer" hidden></div>
     </section>
 
     <!-- ============ TRENDS ============ -->
@@ -932,6 +957,7 @@
         <details class="set-sec" open>
           <summary class="set-sec-h"><span class="set-ic" aria-hidden="true">✨</span><h2>Quests, pet &amp; brief</h2><span class="set-chev" aria-hidden="true"></span></summary>
           <div class="set-sec-b">
+            <label class="check"><input type="checkbox" id="set-playful" checked> 🎭 Playful companions (Lumi, Spike, Dip and XP). Off = data only, nothing is lost.</label>
             <label class="check"><input type="checkbox" id="gq-buddy-toggle" checked> Show Spike, Dip &amp; Lumi on Home (they talk about your number)</label>
             <label class="check"><input type="checkbox" id="game-toggle"> Show my pet, XP and quests</label>
             <label class="check"><input type="checkbox" id="set-brief" checked> Show the ☀️ morning brief once each morning</label>
@@ -1107,6 +1133,7 @@
   <script src="when.js"></script>
   <script src="visits.js"></script>
   <script src="goalstore.js"></script>
+  <script src="goalsui.js"></script>
   <script src="impact.js"></script>
   <script src="label.js"></script>
   <script src="coach.js"></script>

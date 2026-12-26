@@ -280,6 +280,19 @@
       }
     }
 
+    // 🎯 goals for this visit (goalsui.js)
+    try {
+      const GU = window.CGMHubGoalsUI;
+      if (GU) {
+        await GU.load();
+        const { text: gt } = GU.prepText();
+        if (gt) {
+          s = section(root, '🎯 Goals for this visit');
+          for (const ln of gt.split('\n')) { if (!ln) continue; s.appendChild(el(ln.startsWith('- ') ? 'p' : 'h4', null, ln.replace(/^- /, '• '))); text.push(ln); }
+        }
+      }
+    } catch (e) { /* goals are optional */ }
+
     // patterns
     try {
       const res = I.analyze(d.series, d.trs);
