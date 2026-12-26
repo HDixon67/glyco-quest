@@ -1,6 +1,7 @@
-/* Glyco Quest: 🎯 Goals & Quests tab. One focus layer at a time: Active Goals | Current Quests.
- * Goals come from care-team visits (＋ Add concern) or from your data (💡 Suggested to watch). Each active goal
- * has one action quest. Rules live in goals.js, storage in goalstore.js; this file draws the tab and sheets.
+/* Glyco Quest: 🎯 Goals & Quests tab. Top to bottom: next review banner, Active Concerns (cards with Spike or
+ * Dip, the change made and one number), Quests Built From Goals, and the Lumi level bar (→ the XP shop).
+ * Goals come from care-team visits (＋ Add Concern) or from your data (💡 suggested). Each active goal has one
+ * action quest. Rules live in goals.js, storage in goalstore.js; this file draws the tab and sheets.
  * "Playful companions" (Settings) shows Lumi, Spike, Dip and XP; off = the same data, no characters or XP. */
 (function () {
   'use strict';
@@ -38,7 +39,7 @@
       const series = data.series || [], trs = data.trs || [];
       for (const g of goals) {
         const h = G.history(g, series, trs, lo, hi, now, 14);
-        g._hist = h; g.status = G.statusOf(g, h, now); g.metricSummary = G.summary(h);
+        g._hist = h; g.status = G.statusOf(g, h, now); g.metricSummary = G.summary(h); g._metric = G.metric(g, h, series, trs, now);
       }
       const have = goals.filter((g) => g.stage !== 'archived').map(G.keyOf);
       const sugg = G.detect(series, trs, lo, hi, now, { exclude: have.concat(ST.quietKeys(now)) });
@@ -84,6 +85,7 @@
 
   // ---------------------------------------------------------------- tab
   function pill (status) { const s = STATUS[status] || STATUS.watching; return el('span', 'gq-pill ' + s[1], s[0]); }
+  const SHORT = { ICR: 'ICR', ISF: 'ISF', basal: 'Basal', pre_bolus: 'Pre-bolus', other: 'Change' };
   function adjText (a) {
     if (!a) return '';
     const p = PARAM[a.parameter] || PARAM.other;
@@ -91,67 +93,81 @@
     const ch = a.from_value || a.to_value ? ': ' + (a.from_value || '?') + ' → ' + (a.to_value || '?') : '';
     return p + w + ch + (!ch && a.note ? ': ' + a.note : '');
   }
+  const adjShort = (a) => (a && (a.from_value || a.to_value) ? SHORT[a.parameter] + ' ' + (a.from_value || '?') + ' → ' + (a.to_value || '?') : a && a.parameter && a.parameter !== 'other' ? SHORT[a.parameter] + ' changed' : '');
+  const ART = { higher: { tamed: 'spike-tamed', improving: 'spike-calm', watching: 'spike-sneak', needs_review: 'spike-talk' }, lower: { tamed: 'dip-tamed', improving: 'dip-cozy', watching: 'dip-sneak', needs_review: 'dip-talk' } };
+  const artFor = (g) => (ART[g.trigger.direction] || ART.higher)[g.status] || 'spike-sneak';
+  function metricText (g) {
+    const m = g._metric; if (!m) return '';
+    if (m.kind === 'peak') { const u = ' ' + C.unitLabel(); return m.from != null && m.to != null ? C.fmtBG(m.from) + ' → ' + C.fmtBG(m.to) + u : m.to != null ? 'Peak ~' + C.fmtBG(m.to) + u : 'Not enough data yet'; }
+    const unit = g.trigger.scope === 'overnight' ? 'night' : 'day';
+    if (m.n) return m.n + ' ' + (m.n === 1 ? unit : unit + 's') + ' with a low this week';
+    return '0 lows last ' + m.days + ' ' + (m.days === 1 ? unit : unit + 's');
+  }
+  const TREND = { improving: ['📈', 'Improving'], tamed: ['🕊️', 'Tamed'], watching: ['👀', 'Watching'], needs_review: ['🩺', 'Time to review'] };
   function goalCard (g) {
-    const b = el('button', 'gq-card');
+    const b = el('button', 'gq-card ' + (g.status === 'tamed' ? 'tamed' : g.trigger.direction === 'lower' ? 'low' : 'high'));
     b.type = 'button';
     const top = el('div', 'gq-card-top');
+    if (playful()) { const im = el('img', 'gq-card-art'); im.src = 'img/' + artFor(g) + '.webp'; im.alt = ''; top.appendChild(im); }
     top.appendChild(el('span', 'gq-card-title', g.title));
-    top.appendChild(pill(g.status));
+    const adj = adjShort(g.adjustment);
+    if (adj) top.appendChild(el('span', 'gq-chg ' + (g.trigger.direction === 'lower' ? 'coral' : 'honey'), adj));
     b.appendChild(top);
-    b.appendChild(el('div', 'gq-card-delta', g.metricSummary ? g.metricSummary.headlineDelta + (g.metricSummary.trendLabel && g.metricSummary.trendLabel !== 'New' ? ' · ' + g.metricSummary.trendLabel.toLowerCase() : '') : ''));
-    if (g.adjustment) b.appendChild(el('div', 'gq-card-adj', adjText(g.adjustment)));
-    if (g.status === 'tamed') b.appendChild(el('div', 'gq-card-tamed', '✨ Quiet for 10 of 14 days. Archive it?'));
+    const mid = el('div', 'gq-card-mid');
+    const mt = metricText(g);
+    if (mt) mid.appendChild(el('span', 'gq-metric', mt));
+    if (g.lookingFor) mid.appendChild(el('span', 'gq-goal', 'Goal: ' + g.lookingFor));
+    b.appendChild(mid);
+    const t = TREND[g.status] || TREND.watching;
+    const foot = el('div', 'gq-card-foot'); foot.appendChild(el('span', null, t[0] + ' 7-day trend · ')); foot.appendChild(el('b', null, t[1]));
+    if (g.status === 'tamed') foot.appendChild(el('span', 'gq-ask', ' · Archive it?'));
+    b.appendChild(foot);
     b.addEventListener('click', () => openDetail(g));
     return b;
+  }
+  function nextReview () {
+    const now = Date.now();
+    const list = active().filter((g) => g.appointmentRef && g.appointmentRef.reviewDate).sort((a, b) => a.appointmentRef.reviewDate - b.appointmentRef.reviewDate);
+    return list.find((g) => g.appointmentRef.reviewDate >= now - DAY) || list[list.length - 1] || null;
   }
   function render () {
     const root = $('gq-hub'); if (!root) return;
     const sc = state.sugg.length;
-    const segG = $('gq-seg-goals'), segQ = $('gq-seg-quests');
-    segG.setAttribute('aria-selected', String(view === 'goals')); segQ.setAttribute('aria-selected', String(view === 'quests'));
-    segG.classList.toggle('on', view === 'goals'); segQ.classList.toggle('on', view === 'quests');
-    $('gq-sugg-count').textContent = sc ? String(sc) : ''; $('gq-sugg-count').hidden = !sc;
-    $('gq-pane-goals').hidden = view !== 'goals'; $('gq-pane-quests').hidden = view !== 'quests';
-    $('gq-sugg-btn').textContent = '💡 Suggested' + (sc ? ' (' + sc + ')' : '');
-    // goals
+    // banner: the next review date from an appointment goal
+    const nr = nextReview(), ban = $('gq-banner');
+    ban.hidden = !nr;
+    if (nr) { const r = nr.appointmentRef; ban.textContent = '📅 ' + (r.provider ? r.provider.split(',')[0] + ' · ' : '') + (r.reviewDate < Date.now() ? 'Review was ' : 'Review ') + fmtDay(r.reviewDate) + ' · tap for visit prep'; }
+    const sb = $('gq-sugg-btn'); sb.hidden = !sc; sb.textContent = '💡 ' + sc + ' thing' + (sc === 1 ? '' : 's') + ' worth watching in your data ›';
+    const act = active().sort((a, b) => (b.status === 'needs_review') - (a.status === 'needs_review'));
+    $('gq-concerns-h').textContent = 'Active Concerns (' + act.length + ')';
     const gl = $('gq-goal-list'); gl.textContent = '';
-    const act = active().sort((a, b) => (a.status === 'needs_review' ? -1 : 0) - (b.status === 'needs_review' ? -1 : 0));
     if (!act.length) {
       const e = el('div', 'gq-empty');
       e.appendChild(imgOr('lumi-quest', '🎯', 'gq-empty-img'));
-      e.appendChild(el('p', null, sc ? 'No goals yet. Your data has ' + sc + ' thing' + (sc === 1 ? '' : 's') + ' worth watching.' : 'No goals yet. Add a concern from a care-team visit, or check back once there’s 2 weeks of data.'));
+      e.appendChild(el('p', null, 'No concerns yet. Tap ＋ Add Concern after an appointment' + (sc ? ', or start one from what your data shows.' : '.')));
       gl.appendChild(e);
     } else for (const g of act) gl.appendChild(goalCard(g));
-    const prep = state.goals.filter((g) => g.stage === 'visit_prep');
-    const pl = $('gq-prep-line');
-    pl.hidden = !prep.length;
-    pl.textContent = '🩺 ' + prep.length + ' saved for your next visit';
-    // quests
     const ql = $('gq-quest-list'); ql.textContent = '';
     const qs = questsNow();
-    if (!qs.length) ql.appendChild(el('p', 'muted small gq-empty', 'Quests come from your active goals. Start a goal and its quest shows up here.'));
+    if (!qs.length) ql.appendChild(el('p', 'muted small gq-empty', 'Each concern gets one small quest. They show up here.'));
     for (const { g, q, week, prog } of qs) ql.appendChild(questCard(g, q, week, prog));
-    const gameOn = !!(window.CGMHubGame && window.CGMHubGame.G && window.CGMHubGame.G.on);
-    $('gq-extras').hidden = !playful() || !gameOn;
-    $('gq-buddy').hidden = !playful() || !gameOn;
     renderFooter();
   }
   function questCard (g, q, week, prog) {
     const c = el('div', 'gq-quest' + (prog.complete ? ' done' : ''));
-    const top = el('div', 'gq-card-top');
-    top.appendChild(el('span', 'gq-card-title', (prog.complete ? '✅ ' : '') + q.title));
-    top.appendChild(el('span', 'gq-pill ' + (prog.complete ? 'mint' : 'plain'), prog.done + '/' + prog.target));
-    c.appendChild(top);
-    c.appendChild(el('div', 'gq-card-adj', 'For: ' + g.title));
+    c.appendChild(el('span', 'gq-tag', '🎯 For ' + g.title));
+    c.appendChild(el('div', 'gq-card-title', (prog.complete ? '✅ ' : '') + q.title));
+    c.appendChild(el('div', 'gq-why', q.why));
+    const row = el('div', 'gq-quest-row');
     const dots = el('div', 'gq-dots'); dots.setAttribute('aria-label', prog.done + ' of the last 7 days done');
     for (const d of week) { const s = el('span', 'gq-dot' + (d.done ? ' on' : '') + (d.before ? ' off' : '')); s.title = new Date(d.day).toLocaleDateString([], { weekday: 'short' }); dots.appendChild(s); }
-    c.appendChild(dots);
-    c.appendChild(el('p', 'muted small', q.why));
+    row.appendChild(dots);
+    row.appendChild(el('span', 'gq-days', prog.done + ' of 7 days'));
+    if (playful()) row.appendChild(el('span', 'gq-xp', (prog.complete ? '✓ ' : '') + '+' + XP_WEEK + ' XP'));
+    c.appendChild(row);
     const today = week[week.length - 1];
-    if (q.kind === 'manual') {
-      const b = btn(today.done ? '✓ Done today (tap to undo)' : 'Done today', today.done ? 'slim' : 'slim primary', () => { ST.tap(q.id, Date.now(), !today.done); recordQuestDays(); render(); if (!today.done && playful()) toast('🎯 +' + XP_DAY + ' XP'); });
-      c.appendChild(b);
-    } else c.appendChild(el('div', 'muted small', today.done ? '✓ Done today. Checks itself from your logs.' : 'Checks itself from your logs.'));
+    if (q.kind === 'manual') c.appendChild(btn(today.done ? '✓ Done today' : 'Done today', today.done ? 'slim gq-done on' : 'slim primary gq-done', () => { ST.tap(q.id, Date.now(), !today.done); recordQuestDays(); render(); if (!today.done && playful()) toast('🎯 +' + XP_DAY + ' XP'); }));
+    else c.appendChild(el('div', 'gq-auto', today.done ? '✓ Done today · checks itself' : 'Checks itself from your logs'));
     return c;
   }
   function renderFooter () {
@@ -161,12 +177,33 @@
     if (f.hidden || !s) return;
     const L = s.level, cur = s.total - Gm.xpForLevel(L), need = Gm.xpForLevel(L + 1) - Gm.xpForLevel(L);
     f.textContent = '';
-    f.appendChild(imgOr('lumi-face', '✨', 'gq-foot-img'));
+    f.appendChild(imgOr('lumi-thumbs', '✨', 'gq-foot-img'));
     const mid = el('div', 'gq-foot-mid');
     mid.appendChild(el('div', 'gq-foot-lv', 'Lumi · Level ' + L));
     const bar = el('div', 'gq-foot-bar'); const fill = el('span'); fill.style.width = Math.min(100, (cur / need) * 100) + '%'; bar.appendChild(fill); mid.appendChild(bar);
+    mid.appendChild(el('div', 'gq-foot-xp', cur.toLocaleString() + ' / ' + need.toLocaleString() + ' XP' + (s.streak ? ' · 🔥 ' + s.streak : '')));
     f.appendChild(mid);
-    f.appendChild(btn('🛍️ Shop', 'slim', () => { const d = $('gq-buddy'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+    f.appendChild(btn('Shop & Customize 🎒', 'slim', openShop));
+  }
+  function openShop () { $('gq-hub').hidden = true; $('gq-shop').hidden = false; window.scrollTo(0, 0); if (window.CGMHubGame) window.CGMHubGame.render(); }
+  function closeShop () { $('gq-shop').hidden = true; $('gq-hub').hidden = false; window.scrollTo(0, 0); }
+
+  // ---------------------------------------------------------------- manage: everything, by stage
+  function openManage () {
+    HS().sheet('Manage concerns', (card) => {
+      const a = el('div', 'hs-actions gq-acts');
+      a.appendChild(btn('💡 Suggested (' + state.sugg.length + ')', 'slim', () => { HS().close(); openSuggested(); }));
+      a.appendChild(btn('🩺 Visit prep', 'slim', () => { HS().close(); openPrep(); }));
+      card.appendChild(a);
+      const group = (title, list) => {
+        card.appendChild(el('div', 'small b gq-prep-h', title + ' (' + list.length + ')'));
+        if (!list.length) { card.appendChild(el('p', 'muted small', 'None.')); return; }
+        for (const g of list) { const r = el('button', 'gq-prep-row'); r.type = 'button'; const top = el('div', 'gq-card-top'); top.appendChild(el('span', 'gq-card-title', g.title)); top.appendChild(pill(g.status)); r.appendChild(top); r.addEventListener('click', () => openDetail(g)); card.appendChild(r); }
+      };
+      group('Active', active());
+      group('Saved for next visit', state.goals.filter((g) => g.stage === 'visit_prep'));
+      group('Archived', state.goals.filter((g) => g.stage === 'archived'));
+    }, 'gq-sheet');
   }
 
   // ---------------------------------------------------------------- goal detail
@@ -235,83 +272,95 @@
   }
   async function afterSugg (msg) { HS().close(); toast(msg); await load(); render(); if (state.sugg.length) openSuggested(); }
 
-  // ---------------------------------------------------------------- ＋ add concern (one visit, one or more concerns)
-  const blank = () => ({ title: '', parameter: '', window: '', from: '', to: '', note: '', lookingFor: '', review: '' });
+  // ---------------------------------------------------------------- ＋ log an appointment (one or more concerns)
+  const AIMS = { higher: ['reduce highs', 'fewer spikes', 'stay in range'], lower: ['prevent lows', 'fewer lows', 'stay in range'] };
+  const blank = () => ({ at: 'after_breakfast', dir: 'higher', note: '', param: '', changeRef: undefined, win: '', from: '', to: '', reason: '', aim: 'reduce highs', remind: true, days: 7 });
   async function openAddConcern () {
     let changes = [];
     try { const Ch = window.CGMHubChanges; if (Ch) changes = (await Ch.list()).filter((x) => Date.now() - x.t < 60 * DAY).slice(-8).reverse(); } catch (e) { /* none */ }
-    const f = { provider: '', date: dayInput(Date.now()), items: [blank()] };
-    HS().sheet('＋ Add concern', (card) => {
-      const head = el('div', 'gq-sugg-head'); head.appendChild(imgOr(null, '🗓️', 'gq-head-img'));
-      head.appendChild(el('p', 'muted small', 'From an appointment: what to watch, what changed, and what you’re looking for. Add as many as came up.'));
-      card.appendChild(head);
+    const f = { items: [blank()] };
+    HS().sheet('Log an appointment', (card) => {
+      const head = el('div', 'gq-appt-head');
+      head.appendChild(el('div', 'b', 'Appointment with care team'));
       const g2 = el('div', 'grid2');
       const who = el('select'); ['Endocrinologist', 'Diabetes nurse / educator', 'Dietitian', 'Family doctor', 'Other'].forEach((w) => { const o = el('option', null, w); o.value = w; who.appendChild(o); });
       const lw = el('label', 'field'); lw.append(el('span', null, 'Who'), who);
-      const dt = el('input'); dt.type = 'date'; dt.value = f.date;
-      const ld = el('label', 'field'); ld.append(el('span', null, 'Visit date'), dt);
-      g2.append(lw, ld); card.appendChild(g2);
+      const dt = el('input'); dt.type = 'date'; dt.value = dayInput(Date.now());
+      const ld = el('label', 'field'); ld.append(el('span', null, 'Date'), dt);
+      g2.append(lw, ld); head.appendChild(g2);
+      card.appendChild(head);
       const list = el('div', 'gq-concerns'); card.appendChild(list);
-      const paint = () => {
-        list.textContent = '';
-        f.items.forEach((it, i) => list.appendChild(concernBlock(it, i, f, changes, paint)));
-      };
+      const paint = () => { list.textContent = ''; f.items.forEach((it, i) => list.appendChild(concernBlock(it, i, f, changes, paint, () => fromDayInput(dt.value) || Date.now()))); };
       paint();
-      card.appendChild(btn('＋ Add another concern', 'link', () => { f.items.push(blank()); paint(); }));
+      card.appendChild(btn('＋ Add another concern', 'link gq-add-more', () => { f.items.push(blank()); paint(); }));
       const msg = el('div', 'notice'); msg.hidden = true;
-      card.appendChild(btn('Save', 'primary', async (e) => {
-        const items = f.items.filter((x) => x.title.trim());
-        if (!items.length) { msg.hidden = false; msg.className = 'notice warn'; msg.textContent = 'Add at least one concern (e.g. “Morning highs”).'; return; }
+      card.appendChild(btn('Log Appointment & Start Tracking', 'primary gq-big', async (e) => {
         e.target.disabled = true;
         try {
           const visitDate = fromDayInput(dt.value) || Date.now();
-          for (const it of items) {
-            const tr = it.window ? Object.assign(G.inferTrigger(it.title), it.window === 'overnight' ? { scope: 'overnight', window: 'overnight' } : { window: it.window }) : G.inferTrigger(it.title);
+          for (const it of f.items) {
+            const tr = G.concernTrigger(it.at, it.dir);
+            const atLabel = G.AT[it.at][0].toLowerCase();
             await ST.save(G.normalize({
-              id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: it.title.trim(), source: 'appointment', stage: 'active', trigger: tr,
-              adjustment: it.parameter ? { parameter: it.parameter, window: it.window || null, from_value: it.from, to_value: it.to, note: it.note, changeRef: it.changeRef } : undefined,
-              lookingFor: it.lookingFor.trim(), appointmentRef: { provider: who.value, visitDate, reviewDate: fromDayInput(it.review) }, created: Date.now(), activeSince: Date.now(),
+              id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: G.labelFor(tr), source: 'appointment', stage: 'active', trigger: tr,
+              adjustment: it.param ? { parameter: it.param, window: it.win || null, from_value: it.from, to_value: it.to, note: it.reason, changeRef: it.changeRef } : undefined,
+              lookingFor: it.aim.charAt(0).toUpperCase() + it.aim.slice(1) + (it.at === 'any' ? '' : ' ' + atLabel) + (it.note ? ' (' + it.note + ')' : ''),
+              appointmentRef: { provider: who.value, visitDate, reviewDate: it.remind ? visitDate + it.days * DAY : null }, created: Date.now(), activeSince: Date.now(),
             }));
           }
-          HS().close(); toast('🩺 ' + items.length + ' goal' + (items.length === 1 ? '' : 's') + ' added. Quests are ready.');
+          HS().close(); toast('🩺 ' + f.items.length + ' concern' + (f.items.length === 1 ? '' : 's') + ' logged. Quests are ready.');
           await load(); render();
         } catch (err) { msg.hidden = false; msg.className = 'notice danger'; msg.textContent = err.message; e.target.disabled = false; }
       }));
       card.appendChild(msg);
     }, 'gq-sheet');
   }
-  function concernBlock (it, i, f, changes, paint) {
-    const b = el('div', 'gq-concern');
-    const head = el('div', 'gq-card-top'); head.appendChild(el('b', null, 'Concern ' + (i + 1)));
-    if (f.items.length > 1) head.appendChild(btn('✕', 'link slim', () => { f.items.splice(i, 1); paint(); }));
-    b.appendChild(head);
-    const input = (label, key, ph, type) => { const l = el('label', 'field'); const x = el('input'); x.type = type || 'text'; x.value = it[key]; if (ph) x.placeholder = ph; x.addEventListener('input', () => { it[key] = x.value; }); l.append(el('span', null, label), x); return l; };
-    b.appendChild(input('Concern / thing to watch', 'title', 'e.g. Morning highs'));
-    // change made: pick a logged setting change, or type it
-    const sel = el('select');
-    const o0 = el('option', null, 'No change / not sure'); o0.value = ''; sel.appendChild(o0);
-    const Ch = window.CGMHubChanges;
-    const MAP = { ratio: 'ICR', isf: 'ISF', basal: 'basal' };
-    changes.forEach((c, n) => { const o = el('option', null, '📜 ' + fmtDay(c.t) + ': ' + (Ch && Ch.KINDS[c.what] ? Ch.KINDS[c.what][1] : c.what) + ' ' + c.from + ' → ' + c.to); o.value = 'c' + n; sel.appendChild(o); });
-    Object.keys(PARAM).forEach((k) => { const o = el('option', null, PARAM[k] + ' (type it)'); o.value = 'p:' + k; sel.appendChild(o); });
-    sel.value = it.changeRef ? 'c' + changes.findIndex((c) => c._id === it.changeRef) : it.parameter ? 'p:' + it.parameter : '';
-    const typed = el('div', 'grid2'); typed.hidden = !it.parameter || !!it.changeRef;
-    typed.append(input('Old', 'from', 'e.g. 1:10'), input('New', 'to', 'e.g. 1:8'));
-    sel.addEventListener('change', () => {
-      const v = sel.value;
-      if (v.startsWith('c')) { const c = changes[Number(v.slice(1))]; it.parameter = MAP[c.what] || 'other'; it.from = c.from; it.to = c.to; it.note = c.note || ''; it.changeRef = c._id; typed.hidden = true; }
-      else if (v.startsWith('p:')) { it.parameter = v.slice(2); it.changeRef = undefined; it.from = ''; it.to = ''; typed.hidden = false; paint(); return; }
-      else { it.parameter = ''; it.changeRef = undefined; typed.hidden = true; }
-    });
-    const lc = el('label', 'field'); lc.append(el('span', null, 'Change made'), sel); b.appendChild(lc);
-    b.appendChild(typed);
-    const win = el('select');
-    [['', 'Any time'], ['morning', 'Morning'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['midday', 'Afternoon'], ['dinner', 'Dinner'], ['evening', 'Evening'], ['late', 'Late evening'], ['overnight', 'Overnight']].forEach(([v, l]) => { const o = el('option', null, l); o.value = v; win.appendChild(o); });
-    win.value = it.window; win.addEventListener('change', () => { it.window = win.value; });
-    const lw = el('label', 'field'); lw.append(el('span', null, 'When does it happen?'), win); b.appendChild(lw);
-    b.appendChild(input('Looking for', 'lookingFor', 'e.g. waking under 8 most days'));
-    b.appendChild(input('Check-in date (optional)', 'review', '', 'date'));
-    return b;
+  const sel = (opts, val, on) => { const x = el('select'); for (const [v, l] of opts) { const o = el('option', null, l); o.value = v; x.appendChild(o); } x.value = val; x.addEventListener('change', () => on(x.value)); return x; };
+  const txt = (val, ph, on, type) => { const x = el('input'); x.type = type || 'text'; x.value = val; if (ph) x.placeholder = ph; x.addEventListener('input', () => on(x.value)); return x; };
+  const line = (...kids) => { const d = el('div', 'gq-line'); for (const k of kids) d.appendChild(typeof k === 'string' ? el('span', null, k) : k); return d; };
+  function concernBlock (it, i, f, changes, paint, visitAt) {
+    const wrap = el('div', 'gq-concern-set');
+    if (f.items.length > 1) { const h = el('div', 'gq-card-top'); h.appendChild(el('b', null, 'Concern ' + (i + 1))); h.appendChild(btn('✕ Remove', 'link slim', () => { f.items.splice(i, 1); paint(); })); wrap.appendChild(h); }
+    const AT_OPTS = Object.keys(G.AT).map((k) => [k, G.AT[k][0]]);
+    // 1. concern
+    const b1 = el('div', 'gq-step s1'); b1.appendChild(el('div', 'gq-step-h', '🔍 1. Concern / thing to watch'));
+    b1.appendChild(line('Blood glucose at', sel(AT_OPTS, it.at, (v) => { it.at = v; })));
+    const seg = el('div', 'gq-hl');
+    for (const [d, l] of [['higher', 'Higher ▲'], ['lower', 'Lower ▼']]) { const x = btn(l, it.dir === d ? 'slim on' : 'slim', () => { it.dir = d; it.aim = AIMS[d][0]; paint(); }); x.setAttribute('aria-pressed', String(it.dir === d)); seg.appendChild(x); }
+    b1.appendChild(line('is consistently', seg, 'than we want.'));
+    const nl = el('label', 'field'); nl.append(el('span', null, 'Frequency / note'), txt(it.note, 'e.g. above 14 almost every morning', (v) => { it.note = v; })); b1.appendChild(nl);
+    const chips = el('div', 'chips gq-chips');
+    for (const k of ['overnight', 'after_lunch', 'post_correction', 'between_meals']) chips.appendChild(btn(G.AT[k][0], 'chip' + (it.at === k ? ' on' : ''), () => { it.at = k; paint(); }));
+    b1.appendChild(chips);
+    wrap.appendChild(b1);
+    // 2. change made
+    const b2 = el('div', 'gq-step s2'); b2.appendChild(el('div', 'gq-step-h', '⚙️ 2. Change made'));
+    const Ch = window.CGMHubChanges, MAP = { ratio: 'ICR', isf: 'ISF', basal: 'basal' };
+    const copts = [['', 'No change'], ['ICR', 'Carb ratio (ICR)'], ['ISF', 'Correction (ISF)'], ['basal', 'Long-acting (basal)'], ['pre_bolus', 'Pre-bolus timing'], ['other', 'Other']]
+      .concat(changes.map((c, n) => ['c' + n, '📜 Logged ' + fmtDay(c.t) + ': ' + (Ch && Ch.KINDS[c.what] ? Ch.KINDS[c.what][1] : c.what) + ' ' + c.from + ' → ' + c.to]));
+    const cur = it.changeRef ? 'c' + changes.findIndex((c) => c._id === it.changeRef) : it.param;
+    b2.appendChild(line('Change', sel(copts, cur, (v) => {
+      if (v.startsWith('c')) { const c = changes[Number(v.slice(1))]; it.param = MAP[c.what] || 'other'; it.from = c.from; it.to = c.to; it.reason = c.note || it.reason; it.changeRef = c._id; } else { it.param = v; it.changeRef = undefined; }
+      paint();
+    })));
+    if (it.param) {
+      b2.appendChild(line('at', sel([['', 'Any time'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['morning', 'Morning'], ['evening', 'Evening'], ['overnight', 'Overnight']], it.win, (v) => { it.win = v; })));
+      b2.appendChild(line('from', txt(it.from, 'e.g. 1:12', (v) => { it.from = v; }), 'to', txt(it.to, 'e.g. 1:10', (v) => { it.to = v; })));
+      const rl = el('label', 'field'); rl.append(el('span', null, 'Reason / note'), txt(it.reason, 'e.g. morning spikes with cereal', (v) => { it.reason = v; })); b2.appendChild(rl);
+    }
+    wrap.appendChild(b2);
+    // 3. looking for
+    const b3 = el('div', 'gq-step s3'); b3.appendChild(el('div', 'gq-step-h', '🎯 3. Looking for (expected outcome)'));
+    b3.appendChild(line('Looking for BG ' + (it.at === 'any' ? '' : G.AT[it.at][0].toLowerCase() + ' '), 'to', sel(AIMS[it.dir].map((x) => [x, x]), it.aim, (v) => { it.aim = v; })));
+    const rem = el('label', 'gq-remind');
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.remind; cb.addEventListener('change', () => { it.remind = cb.checked; });
+    const days = sel([[3, '3 days'], [7, '7 days'], [14, '14 days']].map(([v, l]) => [String(v), l]), String(it.days), (v) => { it.days = Number(v); dl.textContent = '(' + fmtDay(visitAt() + it.days * DAY) + ')'; });
+    const dl = el('span', 'muted small', '(' + fmtDay(visitAt() + it.days * DAY) + ')');
+    rem.append(cb, el('span', null, 'Remind me to review in'), days, dl);
+    b3.appendChild(rem);
+    b3.appendChild(el('div', 'muted small', 'Lumi tracks your trend and shows how it went on the card.'));
+    wrap.appendChild(b3);
+    return wrap;
   }
 
   // ---------------------------------------------------------------- visit prep
@@ -360,19 +409,27 @@
   // ---------------------------------------------------------------- wiring
   function wire () {
     if (!$('gq-hub')) return;
-    $('gq-seg-goals').addEventListener('click', () => { view = 'goals'; render(); });
-    $('gq-seg-quests').addEventListener('click', () => { view = 'quests'; render(); });
     $('gq-sugg-btn').addEventListener('click', openSuggested);
     $('gq-add-btn').addEventListener('click', openAddConcern);
-    $('gq-prep-btn').addEventListener('click', openPrep);
-    $('gq-prep-line').addEventListener('click', openPrep);
+    $('gq-manage-btn').addEventListener('click', openManage);
+    $('gq-banner').addEventListener('click', openPrep);
+    $('gq-shop-back').addEventListener('click', closeShop);
     const t = $('set-playful');
     if (t) t.addEventListener('change', () => { C.S.playful = t.checked; C.saveSettings(); applyPlayful(); render(); });
     applyPlayful();
     let shown = false;
     const go = async (force) => { await load(force); render(); };
-    new MutationObserver(() => { if (!$('view-game').hidden) { go(!shown); shown = true; } }).observe($('view-game'), { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => { if (!$('view-game').hidden) { closeShop(); go(!shown); shown = true; } }).observe($('view-game'), { attributes: true, attributeFilter: ['hidden'] });
+    // the 🔬 Scientist lab lives in Insights now (journey.js draws it)
+    if (C.hooks.view) C.hooks.view.push((v) => { if (v === 'trends' && window.CGMHubJourney) window.CGMHubJourney.render(); });
   }
   wire();
-  window.CGMHubGoalsUI = { load, render, awardsFor, openSuggested, openAddConcern, openPrep, prepText, renderFooter, get state () { return state; } };
+  // Insights: "🎯 Make it a goal" (replaces the 7-day experiment button)
+  function goalFor (ins) { return state.goals.find((g) => g.stage === 'active' && g.origin === 'insight:' + ins.id) || null; }
+  async function fromInsight (ins) {
+    const have = goalFor(ins);
+    if (!have) { try { await ST.save(G.fromInsight(ins)); toast('🎯 It’s a goal now. Its quest is ready.'); } catch (e) { toast('⚠️ ' + e.message); return; } }
+    C.go('game'); await load(); render();
+  }
+  window.CGMHubGoalsUI = { fromInsight, goalFor, openManage, openShop, load, render, awardsFor, openSuggested, openAddConcern, openPrep, prepText, renderFooter, get state () { return state; } };
 })();

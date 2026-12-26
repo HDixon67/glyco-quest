@@ -535,56 +535,21 @@
     </section>
 
     <section class="view" id="view-game" data-view="game" hidden>
-      <div class="gq-hub" id="gq-hub">
-        <div class="gq-seg" role="tablist" aria-label="Goals or quests">
-          <button id="gq-seg-goals" class="on" type="button" role="tab" aria-selected="true">Active Goals <span class="gq-count" id="gq-sugg-count" hidden></span></button>
-          <button id="gq-seg-quests" type="button" role="tab" aria-selected="false">Current Quests</button>
+      <div class="gq-page" id="gq-hub">
+        <div class="gq-head">
+          <h1><span aria-hidden="true">🎯</span> Goals &amp; Quests</h1>
+          <button class="btn slim" id="gq-add-btn" type="button">＋ Add Concern</button>
         </div>
-        <div id="gq-pane-goals" role="tabpanel">
-          <div class="gq-actions">
-            <button class="btn slim" id="gq-add-btn" type="button">＋ Add concern</button>
-            <button class="btn slim" id="gq-sugg-btn" type="button">💡 Suggested</button>
-            <button class="btn slim" id="gq-prep-btn" type="button">🩺 Visit prep</button>
-          </div>
-          <div id="gq-goal-list"></div>
-          <button class="link small gq-prep-line" id="gq-prep-line" type="button" hidden></button>
-        </div>
-        <div id="gq-pane-quests" role="tabpanel" hidden>
-          <div id="gq-quest-list"></div>
-        </div>
+        <button class="gq-banner" id="gq-banner" type="button" hidden></button>
+        <button class="gq-sugg-line" id="gq-sugg-btn" type="button" hidden></button>
+        <div class="gq-sec-h"><h2 id="gq-concerns-h">Active Concerns</h2><button class="link small" id="gq-manage-btn" type="button">Manage</button></div>
+        <div id="gq-goal-list"></div>
+        <div class="gq-sec-h"><h2><span aria-hidden="true">⚔️</span> Quests Built From Goals</h2></div>
+        <div id="gq-quest-list"></div>
+        <div class="gq-footer gq-playonly" id="gq-footer" hidden></div>
       </div>
-      <details class="gq-fold" id="gq-extras">
-        <summary>✨ Daily extras <span class="muted small">quests, side quests, journey</span></summary>
-      <div class="cycle-stats" id="game-streak"></div>
-      <div class="card journey-card" id="journey-card"></div>
-      <div class="card exp-card" id="exp-card" hidden></div>
-      <div class="card boss-card" id="boss-card" hidden></div>
-      <div class="card lab-card" id="lab-card"></div>
-      <div class="card">
-        <div class="card-head"><h2>⚔️ Today’s quests</h2><button class="link" id="quest-reroll" type="button">🎲 New quests</button></div>
-        <div id="quest-list"></div>
-        <p class="muted small">+30 XP each, +30 bonus for all three. New quests every day. You can swap them once a day (before finishing any). On a 🛋️ low-spoon day they’re tiny ones instead (+15 each).</p>
-      </div>
-      <div class="card prep-card" id="prep-card"></div>
-      <div class="card">
-        <div class="card-head"><h2>✨ Side quests</h2><span class="muted small" id="side-sum"></span></div>
-        <p class="muted small">Little extras that fit right now. They change with your numbers and the time of day. Do any, skip any. Nothing breaks if you ignore them.</p>
-        <div id="side-list"></div>
-        <button class="link" id="side-more" type="button" hidden>Show all</button>
-      </div>
-      </details>
-      <details class="gq-fold gq-playonly" id="gq-buddy">
-        <summary>🐾 Buddy, XP &amp; shop</summary>
-      <div class="card game-pet">
-        <div class="card-head"><h2>🐾 Your buddy</h2><button class="link" id="pet-edit" type="button">✏️ Change</button></div>
-        <div id="game-pet"></div>
-        <div id="pet-pick" hidden>
-          <h2>Choose your buddy</h2>
-          <div class="wardrobe" id="species"></div>
-          <label class="field"><span>Name</span><input type="text" id="pet-name-in" maxlength="20" placeholder="e.g. Biscuit"></label>
-          <button class="btn primary" id="pet-save" type="button">Save</button>
-        </div>
-      </div>
+      <div class="gq-shop gq-page" id="gq-shop" hidden>
+        <div class="gq-head"><button class="link" id="gq-shop-back" type="button" aria-label="Back to goals">‹ Back</button><h1>Lumi’s XP Shop</h1></div>
       <div class="card spoon-card" id="spoon-row"></div>
       <div class="card">
         <h2>✨ Today’s XP</h2>
@@ -616,8 +581,36 @@
         <h2>🏅 Badges</h2>
         <div class="badges" id="badges"></div>
       </div>
-      </details>
-      <div class="gq-footer" id="gq-footer" hidden></div>
+      </div>
+      <!-- the old game pieces: still run (XP history, journey rewards) but are no longer shown -->
+      <div id="gq-legacy" hidden>
+      <div class="card game-pet">
+        <div class="card-head"><h2>🐾 Your buddy</h2><button class="link" id="pet-edit" type="button">✏️ Change</button></div>
+        <div id="game-pet"></div>
+        <div id="pet-pick" hidden>
+          <h2>Choose your buddy</h2>
+          <div class="wardrobe" id="species"></div>
+          <label class="field"><span>Name</span><input type="text" id="pet-name-in" maxlength="20" placeholder="e.g. Biscuit"></label>
+          <button class="btn primary" id="pet-save" type="button">Save</button>
+        </div>
+      </div>
+      <div class="cycle-stats" id="game-streak"></div>
+      <div class="card journey-card" id="journey-card"></div>
+      <div class="card exp-card" id="exp-card" hidden></div>
+      <div class="card boss-card" id="boss-card" hidden></div>
+      <div class="card">
+        <div class="card-head"><h2>⚔️ Today’s quests</h2><button class="link" id="quest-reroll" type="button">🎲 New quests</button></div>
+        <div id="quest-list"></div>
+        <p class="muted small">+30 XP each, +30 bonus for all three. New quests every day. You can swap them once a day (before finishing any). On a 🛋️ low-spoon day they’re tiny ones instead (+15 each).</p>
+      </div>
+      <div class="card prep-card" id="prep-card"></div>
+      <div class="card">
+        <div class="card-head"><h2>✨ Side quests</h2><span class="muted small" id="side-sum"></span></div>
+        <p class="muted small">Little extras that fit right now. They change with your numbers and the time of day. Do any, skip any. Nothing breaks if you ignore them.</p>
+        <div id="side-list"></div>
+        <button class="link" id="side-more" type="button" hidden>Show all</button>
+      </div>
+      </div>
     </section>
 
     <!-- ============ TRENDS ============ -->
@@ -734,6 +727,7 @@
         <div id="basal-body"></div>
       </div>
       </div>
+      <div class="card lab-card" id="lab-card"></div>
     </section>
 
     <section class="view" id="view-settings" data-view="settings" hidden>
@@ -959,9 +953,9 @@
           <div class="set-sec-b">
             <label class="check"><input type="checkbox" id="set-playful" checked> 🎭 Playful companions (Lumi, Spike, Dip and XP). Off = data only, nothing is lost.</label>
             <label class="check"><input type="checkbox" id="gq-buddy-toggle" checked> Show Spike, Dip &amp; Lumi on Home (they talk about your number)</label>
-            <label class="check"><input type="checkbox" id="game-toggle"> Show my pet, XP and quests</label>
+            <label class="check"><input type="checkbox" id="game-toggle"> Earn XP and level up Lumi</label>
             <label class="check"><input type="checkbox" id="set-brief" checked> Show the ☀️ morning brief once each morning</label>
-            <label class="check"><input type="checkbox" id="set-side-home"> Also show ✨ side quests on Home</label>
+            <input type="checkbox" id="set-side-home" hidden>
           </div>
         </details>
       </div>
