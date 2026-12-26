@@ -13,7 +13,7 @@
   // [id, name, slot, emoji, price (XP) or 0 for free, level needed (0 = none), old wardrobe emoji]
   const CATALOG = [
     ['sprout-leaf', 'Sprout leaf', 'head', '🌱', 0, 0],
-    ['shades', 'Cool shades', 'head', '🕶️', 0, 0, '🕶️'],
+    ['shades', 'Round glasses', 'face', '👓', 0, 0, '🕶️'],
     ['bow', 'Bow', 'head', '🎀', 100, 0, '🎀'],
     ['flower-crown', 'Flower crown', 'head', '🌸', 150, 0, '🌸'],
     ['headphones', 'Cozy headphones', 'head', '🎧', 200, 0, '🎧'],
@@ -22,7 +22,7 @@
     ['explorer-hat', 'Explorer hat', 'head', '🤠', 350, 0],
     ['crown', 'Gold crown', 'head', '👑', 0, 15, '👑'],
     ['witch-hat', 'Witch hat', 'head', '🧙', 0, 18],
-    ['scarf', 'Red knit scarf', 'outfit', '🧣', 100, 0, '🧣'],
+    ['scarf', 'Red knit scarf', 'neck', '🧣', 100, 0, '🧣'],
     ['raincoat', 'Yellow raincoat', 'outfit', '🧥', 250, 0],
     ['starlight-cape', 'Starlight cape', 'outfit', '🦸', 350, 0],
     ['rainbow-aura', 'Rainbow glow', 'outfit', '🌈', 0, 21, '🌈'],
@@ -38,13 +38,18 @@
     ['mushroom-house', 'Mushroom house', 'camp', '🍄', 0, 20],
   ].map(([id, name, slot, emoji, price, level, old]) => ({ id, name, slot, emoji, price, level, old: old || null, img: (slot === 'camp' ? 'camp-' : 'item-') + id }));
   const BY_ID = Object.fromEntries(CATALOG.map((x) => [x.id, x]));
-  const SLOTS = ['head', 'outfit', 'held'];
+  const SLOTS = ['head', 'face', 'neck', 'outfit', 'held'];
+  // items with a full-size "paper doll" layer drawn on the same canvas as lumi-base (img/layer-<id>.webp)
+  const LAYERS = ['starlight-cape', 'scarf', 'headphones', 'crown', 'shades', 'wand'];
+  const Z = { outfit: 1, neck: 3, head: 4, face: 6, held: 7 };
+  // shop categories and wardrobe tabs group the smaller slots
+  const GROUP = { head: 'head', face: 'head', neck: 'outfit', outfit: 'outfit', held: 'held', camp: 'camp' };
   const CATS = [['all', 'All'], ['head', '🎩 Headwear'], ['outfit', '🧣 Outfits'], ['held', '🏮 Held'], ['camp', '⛺ Camp'], ['perks', '❄️ Perks']];
 
   // The buddy, kept inside the game state (G.lumi) so it rides along with XP in backups.
   function buddy (G) {
     const b = G.lumi || {};
-    return { name: b.name || 'Lumi', head: b.head || null, outfit: b.outfit || null, held: b.held || null, camp: Array.isArray(b.camp) ? b.camp : [], owned: Array.isArray(b.owned) ? b.owned : [], made: !!b.made };
+    return { name: b.name || 'Lumi', head: b.head || null, face: b.face || null, neck: b.neck || null, outfit: b.outfit || null, held: b.held || null, camp: Array.isArray(b.camp) ? b.camp : [], owned: Array.isArray(b.owned) ? b.owned : [], made: !!b.made };
   }
   const isFree = (it) => !it.price && !it.level;
   // owned = bought, free, or reached by level (old wardrobe items stay yours)
@@ -99,7 +104,7 @@
     function avatar (b, big) {
       const box = el('div', 'ls-ava' + (big ? ' big' : ''));
       box.appendChild(art('lumi-base', '🌱', 'ls-base'));
-      for (const it of worn(b)) { const w = art(it.img, it.emoji, 'ls-wear s-' + it.slot + ' i-' + it.id); box.appendChild(w); }
+      for (const it of worn(b)) { const layer = LAYERS.includes(it.id); const w = art(layer ? 'layer-' + it.id : it.img, it.emoji, (layer ? 'ls-layer' : 'ls-wear') + ' s-' + it.slot + ' i-' + it.id); w.style.zIndex = it.id === 'crown' ? 5 : Z[it.slot] || 4; box.appendChild(w); }
       if (b.camp.length) { const c = el('div', 'ls-camp'); for (const id of b.camp.slice(0, 5)) { const it = BY_ID[id]; if (it) c.appendChild(art(it.img, it.emoji, 'ls-campitem')); } box.appendChild(c); }
       return box;
     }
@@ -174,7 +179,7 @@
       for (const [k, l] of CATS) { const c = btn(l, 'chip' + (cat === k ? ' on' : ''), () => { cat = k; render(); }); c.setAttribute('role', 'tab'); c.setAttribute('aria-selected', String(cat === k)); chips.appendChild(c); }
       const grid = $('ls-grid'); grid.textContent = '';
       if (cat === 'perks' || cat === 'all') perks(grid, wallet);
-      if (cat !== 'perks') for (const it of CATALOG) if (cat === 'all' || it.slot === cat) grid.appendChild(itemCard(it, b, level, wallet, render));
+      if (cat !== 'perks') for (const it of CATALOG) if (cat === 'all' || GROUP[it.slot] === cat) grid.appendChild(itemCard(it, b, level, wallet, render));
     }
 
     // 🎨 Create Your Buddy (also the wardrobe)
@@ -195,7 +200,7 @@
           tabs.textContent = '';
           for (const [k, l] of TABS) { const t = btn(l, 'slim' + (tab === k ? ' on' : ''), () => { tab = k; paint(); }); t.setAttribute('aria-pressed', String(tab === k)); tabs.appendChild(t); }
           grid.textContent = '';
-          for (const it of CATALOG) if (it.slot === tab) grid.appendChild(itemCard(it, b, level, wallet, paint, true));
+          for (const it of CATALOG) if (GROUP[it.slot] === tab) grid.appendChild(itemCard(it, b, level, wallet, paint, true));
         };
         paint();
         card.appendChild(btn(first ? 'Save & meet ' + (get().name) : 'Save', 'primary gq-big', () => {
@@ -209,5 +214,5 @@
   }
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui); else ui(); }
 
-  return { CATALOG, BY_ID, CATS, SLOTS, buddy, owns, grandfather, action, apply, worn, isFree };
+  return { CATALOG, BY_ID, CATS, SLOTS, LAYERS, GROUP, buddy, owns, grandfather, action, apply, worn, isFree };
 });
