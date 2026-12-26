@@ -545,6 +545,8 @@
     if (nDone === 3) add(cozy ? 'Gentle day, well done' : 'All quests bonus', cozy ? 15 : 30, '🏆');
     // 🗺️ journey: chapter rewards, scientist XP, boss quests, care-team prep (journey.js)
     if (window.CGMHubJourney) for (const a of window.CGMHubJourney.awardsFor(k)) add(a.label, a.xp, a.icon);
+    // 🎯 goal quests: +20 a day done, +100 for 5 of 7 (goalsui.js)
+    if (window.CGMHubGoalsUI) for (const a of window.CGMHubGoalsUI.awardsFor(k)) add(a.label, a.xp, a.icon);
     { const sd = (G.side || {})[k]; const n = sd ? Object.keys(sd.done).length : 0; if (n) add(`Side quests ×${n}`, Object.values(sd.done).reduce((a, b) => a + b, 0), '✨'); }
 
     const xp = items.reduce((s, x) => s + x.xp, 0);
@@ -704,6 +706,7 @@
 
     renderSide(lastSide);
     if (!$('view-game').hidden) renderGameView(s, mood, msg);
+    if (window.CGMHubGoalsUI) window.CGMHubGoalsUI.renderFooter();
   }
 
   function levelUp (L, unlocked) {

@@ -121,7 +121,7 @@ describe('Glyco Quest goals (goals.js)', function () {
   });
 
   describe('status', function () {
-    const g = G.normalize({ trigger: { scope: 'time_window', direction: 'higher', window: 'morning' } });
+    const g = Object.assign(G.normalize({ trigger: { scope: 'time_window', direction: 'higher', window: 'morning' } }), { activeSince: 0 });
     const hist = (pattern) => pattern.split('').map((c, i) => ({ day: i, hit: c === 'x' ? true : c === '.' ? false : null }));
     it('tamed when it did not happen on 10+ of the last 14 days', function () {
       assert.strictEqual(G.statusOf(g, hist('xx..x.........'), NOW), 'tamed');
@@ -132,8 +132,13 @@ describe('Glyco Quest goals (goals.js)', function () {
       assert.strictEqual(G.statusOf(g, hist('xxxxxxxxxxxxxx'), NOW), 'watching');
     });
     it('needs review once the review date passes (unless tamed)', function () {
-      const r = G.normalize({ trigger: g.trigger, appointmentRef: { reviewDate: NOW - DAY } });
+      const r = Object.assign(G.normalize({ trigger: g.trigger, appointmentRef: { reviewDate: NOW - DAY } }), { activeSince: 0 });
       assert.strictEqual(G.statusOf(r, hist('xxxxxxxxxxxxxx'), NOW), 'needs_review');
+    });
+    it('a goal that just started is never tamed (only days since it started count)', function () {
+      const days = Array.from({ length: 14 }, (_, i) => ({ day: at(13 + i, 0), hit: false })); // Dec 13–26, all quiet
+      assert.notStrictEqual(G.statusOf(Object.assign({}, g, { activeSince: at(24, 9) }), days, NOW), 'tamed');
+      assert.strictEqual(G.statusOf(Object.assign({}, g, { activeSince: at(13, 9) }), days, NOW), 'tamed');
     });
     it('summary says how many days a week, then vs last week', function () {
       const s = G.summary(hist('xxxx...xx.....'));
@@ -240,6 +245,23 @@ describe('Glyco Quest goals (goals.js)', function () {
       ];
       const p = G.visitPrep(gs);
       assert.deepStrictEqual([p.active.map((g) => g.id), p.flagged.map((g) => g.id), p.ownGoals.map((g) => g.id)], [['a'], ['b'], ['c']]);
+    });
+  });
+
+  describe('quest week', function () {
+    it('days before the goal started do not count; manual days come from your taps', function () {
+      const g = G.normalize({ stage: 'active', trigger: { scope: 'overnight', direction: 'lower' }, activeSince: at(24, 9) });
+      const q = G.questFor(g);
+      const tapped = (d0) => d0 === at(25, 0);
+      const wk = G.questWeek(q, g, NOW, [], tapped);
+      assert.strictEqual(wk.length, 7);
+      assert.deepStrictEqual(wk.map((d) => d.before), [true, true, true, true, false, false, false]);
+      assert.deepStrictEqual(wk.map((d) => d.done), [false, false, false, false, false, true, false]);
+    });
+    it('usual long-acting time is the median of the last 14 days (needs 3 doses)', function () {
+      const dose = (d, h, m) => ({ t: at(d, h, m), insulin: 20, notes: 'Long-acting' });
+      assert.strictEqual(G.usualBasalMin([dose(23, 22, 0), dose(24, 22, 30), dose(25, 21, 50)], NOW), 22 * 60);
+      assert.strictEqual(G.usualBasalMin([dose(25, 22, 0)], NOW), null);
     });
   });
 });
