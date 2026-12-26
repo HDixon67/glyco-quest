@@ -2058,3 +2058,82 @@ body.gq-dataonly .gq-playonly { display: none; }
 .gq-sheet .sheet-head .link { background: transparent; border: 0; color: var(--gq-ink); }
 .gq-sugg .gq-acts { display: grid; grid-template-columns: 1fr 1fr; }
 .gq-sugg .gq-acts .btn { min-height: 44px; white-space: nowrap; }
+
+/* ---- Goals & Quests redesign (stacked page, like the mockup) ---- */
+.gq-page { background: var(--gq-bg); color: var(--gq-ink); border-radius: 18px; padding: 14px 12px 12px; margin: 0 0 12px;
+  --gq-bg: #FAF8F5; --gq-card: #FFFFFF; --gq-line: #EFEAE2; --gq-ink: #5C4033; --gq-sub: #8C7365; --gq-mint: #B8E4C9; --gq-honey: #FCE28B; --gq-coral: #F28B82; }
+.gq-page .muted { color: var(--gq-sub); }
+.gq-page .btn { background: var(--gq-card); color: var(--gq-ink); border: 1px solid var(--gq-line); }
+.gq-page .btn.primary { background: var(--gq-ink); color: var(--gq-bg); border-color: var(--gq-ink); }
+.gq-page .link { color: var(--gq-sub); }
+.gq-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--gq-line); }
+.gq-head h1 { font-size: 1.45rem; margin: 0; color: var(--gq-ink); }
+.gq-banner, .gq-sugg-line { display: block; width: 100%; text-align: left; min-height: 48px; padding: 10px 14px; margin: 0 0 10px; border-radius: 12px; font: inherit; cursor: pointer; color: var(--gq-ink); }
+.gq-banner { background: #E9F6EE; border: 1.5px solid var(--gq-mint); }
+.gq-sugg-line { background: #FFF8DD; border: 1.5px solid var(--gq-honey); }
+.gq-banner[hidden], .gq-sugg-line[hidden] { display: none; }
+.gq-sec-h { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px; }
+.gq-sec-h h2 { font-size: 1.1rem; margin: 0; color: var(--gq-ink); }
+.gq-card { border-width: 2px; border-radius: 16px; padding: 14px; }
+.gq-card.high { border-color: var(--gq-honey); }
+.gq-card.low { border-color: var(--gq-coral); }
+.gq-card.tamed { border-color: var(--gq-mint); }
+.gq-card-top { align-items: center; }
+.gq-card-art { width: 44px; height: 44px; object-fit: contain; flex: none; }
+.gq-card .gq-card-title { flex: 1; font-size: 1.1rem; }
+.gq-chg { flex: none; padding: 4px 10px; border-radius: 8px; font-size: .85rem; font-weight: 700; white-space: nowrap; color: var(--gq-ink); }
+.gq-chg.honey { background: var(--gq-honey); } .gq-chg.coral { background: var(--gq-coral); }
+.gq-card-mid { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.gq-metric { padding: 6px 12px; border-radius: 10px; background: #E3F4EA; font-weight: 700; font-size: 1.05rem; }
+.gq-card.low .gq-metric { background: #E6F0F5; }
+.gq-goal { color: var(--gq-sub); font-size: .9rem; }
+.gq-card-foot { padding-top: 8px; border-top: 1px solid var(--gq-line); color: var(--gq-sub); font-size: .9rem; }
+.gq-card-foot b { color: var(--gq-ink); }
+.gq-ask { color: #3d8a5c; font-weight: 700; }
+.gq-quest { border-radius: 16px; padding: 14px; }
+.gq-tag { display: inline-block; padding: 3px 10px; border: 1px solid var(--gq-line); border-radius: 8px; background: var(--gq-bg); font-size: .85rem; font-weight: 600; margin-bottom: 6px; }
+.gq-quest .gq-card-title { font-size: 1.05rem; }
+.gq-why { font-size: .9rem; margin: 2px 0 8px; }
+.gq-quest-row { display: flex; align-items: center; gap: 10px; }
+.gq-quest .gq-dots { margin: 0; gap: 5px; }
+.gq-quest .gq-dot { width: 12px; height: 12px; border: 0; background: var(--gq-line); }
+.gq-quest .gq-dot.on { background: var(--gq-ink); }
+.gq-quest .gq-dot.off { opacity: .4; }
+.gq-days { color: var(--gq-sub); font-size: .9rem; flex: 1; }
+.gq-xp { padding: 3px 10px; border: 1px solid var(--gq-line); border-radius: 999px; font-weight: 700; font-size: .85rem; }
+.gq-done { margin-top: 10px; min-height: 44px; }
+.gq-done.on { background: var(--gq-mint); }
+.gq-auto { margin-top: 8px; color: var(--gq-sub); font-size: .85rem; }
+.gq-page .gq-footer { position: static; margin-top: 16px; border-radius: 16px; padding: 12px; }
+.gq-foot-img { width: 56px; height: 56px; }
+.gq-foot-xp { color: var(--gq-sub); font-size: .85rem; margin-top: 3px; }
+.gq-shop .card { background: var(--gq-card); color: var(--gq-ink); border: 1px solid var(--gq-line); }
+.gq-shop .gq-head { justify-content: flex-start; }
+/* appointment form */
+.gq-appt-head { margin-bottom: 8px; }
+.gq-concern-set { margin: 0 0 14px; }
+.gq-step { border-radius: 16px; padding: 12px 14px; margin: 0 0 10px; border: 1.5px solid; }
+.gq-step.s1 { background: #EEF2F7; border-color: #D5DEEA; }
+.gq-step.s2 { background: #FFF6E5; border-color: #F5E1B8; }
+.gq-step.s3 { background: #ECF7F0; border-color: #CBE9D6; }
+.gq-step-h { font-weight: 700; font-size: 1.05rem; margin-bottom: 8px; }
+.gq-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.gq-line select, .gq-line input { width: auto; min-width: 0; flex: 0 1 auto; min-height: 44px; }
+.gq-line input { max-width: 110px; }
+.gq-hl { display: inline-flex; border: 1px solid var(--gq-line); border-radius: 10px; overflow: hidden; }
+.gq-hl .btn { border: 0; border-radius: 0; min-height: 44px; background: transparent; }
+.gq-hl .btn.on { background: var(--gq-card); box-shadow: 0 1px 3px rgba(92, 64, 51, .2); font-weight: 700; }
+.gq-chips { margin-top: 6px; }
+.gq-remind { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 8px; margin-top: 8px; border-top: 1px solid #CBE9D6; min-height: 44px; }
+.gq-remind input[type="checkbox"] { width: 22px; height: 22px; }
+.gq-remind select { width: auto; min-height: 40px; }
+.gq-big { width: 100%; min-height: 52px; font-size: 1.05rem; background: var(--gq-mint) !important; color: var(--gq-ink) !important; border-color: var(--gq-mint) !important; }
+.gq-add-more { display: block; margin: 0 0 12px; min-height: 44px; }
+.gq-head h1 { font-size: 1.3rem; white-space: nowrap; }
+.gq-head .btn { white-space: nowrap; flex: none; }
+.gq-page .gq-footer { display: flex; align-items: center; gap: 10px; }
+.gq-foot-mid { flex: 1; min-width: 120px; }
+.gq-footer .btn { flex: none; white-space: normal; max-width: 120px; min-height: 44px; line-height: 1.2; }
+.gq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gq-chips .btn { width: auto; flex: none; min-height: 36px; padding: 4px 12px; border-radius: 999px; font-size: .9rem; }
+.gq-chips .btn.on { background: var(--gq-ink); color: var(--gq-bg); }

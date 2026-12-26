@@ -349,6 +349,58 @@
     return m.length >= 3 ? m[m.length >> 1] : null;
   }
 
+  // ---------------------------------------------------------------- the card's number
+  // highs: average daily peak, last week vs the week before ({ kind: 'peak', from, to } in mg/dL)
+  // lows: { kind: 'lows', n, days } = n days with a low in the last `days` (0 lows → days since the last one)
+  function dayPeak (goal, day0, series, trs) {
+    const tr = goal.trigger, w = WINDOWS[tr.window];
+    let xs = [];
+    if (tr.scope === 'time_window' || tr.scope === 'overnight') {
+      const win = tr.scope === 'overnight' ? WINDOWS.overnight : (w || [6, 22]);
+      xs = inRange(series, at(day0, win[0]), win[1] >= 24 ? day0 + DAY : at(day0, win[1]));
+    } else if (tr.scope === 'post_meal') {
+      for (const t of trs) { if (!isMeal(t) || t.t < day0 || t.t >= day0 + DAY) continue; const h = new Date(t.t).getHours(); if (w && !(h >= w[0] && h < w[1])) continue; xs = xs.concat(inRange(series, t.t, t.t + 3 * HOUR)); }
+    } else if (tr.scope === 'post_correction') {
+      for (const t of trs) if (isCorrection(t) && t.t >= day0 && t.t < day0 + DAY) xs = xs.concat(inRange(series, t.t + 2 * HOUR, t.t + 4 * HOUR));
+    }
+    return xs.length >= 6 ? Math.max(...xs.map((p) => p.mg)) : null;
+  }
+  function metric (goal, hist, series, trs, now) {
+    const h = hist.slice(-14);
+    if (goal.trigger.direction === 'lower' || goal.trigger.scope === 'other') {
+      const last7 = h.slice(-7), n = count(last7, true);
+      if (n) return { kind: 'lows', n, days: 7 };
+      const lastHit = h.map((x) => x.hit).lastIndexOf(true);
+      const quiet = h.slice(lastHit + 1).filter((x) => x.hit === false).length;
+      return { kind: 'lows', n: 0, days: quiet };
+    }
+    const s = series.slice().sort((a, b) => a.t - b.t);
+    const avg = (part) => { const v = part.map((x) => dayPeak(goal, x.day, s, trs)).filter((x) => x != null); return v.length >= 2 ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    return { kind: 'peak', from: avg(h.slice(-14, -7)), to: avg(h.slice(-7)) };
+  }
+
+  // ---------------------------------------------------------------- the appointment form's "Blood glucose at …"
+  const AT = {
+    overnight: ['Overnight', { scope: 'overnight', window: 'overnight' }, 'nights'],
+    waking: ['Waking up', { scope: 'time_window', window: 'morning' }],
+    after_breakfast: ['After breakfast', { scope: 'post_meal', window: 'breakfast' }],
+    after_lunch: ['After lunch', { scope: 'post_meal', window: 'lunch' }],
+    after_dinner: ['After dinner', { scope: 'post_meal', window: 'dinner' }],
+    between_meals: ['Between meals', { scope: 'time_window', window: 'midday' }],
+    evening: ['Evening', { scope: 'time_window', window: 'evening' }],
+    bedtime: ['Bedtime', { scope: 'time_window', window: 'late' }],
+    post_correction: ['After corrections', { scope: 'post_correction' }],
+    any: ['Any time', { scope: 'other' }],
+  };
+  const concernTrigger = (at, direction) => Object.assign({ direction: direction === 'lower' ? 'lower' : 'higher' }, (AT[at] || AT.any)[1]);
+  // a pattern from Insights → an active goal (replaces the old 7-day experiment button)
+  const SLOT_WIN = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner' };
+  function fromInsight (ins, now) {
+    const tr = Object.assign({}, EXP_TRIGGER[ins.id] || inferTrigger(ins.title));
+    if (ins.slot && SLOT_WIN[ins.slot] && tr.scope === 'post_meal') tr.window = SLOT_WIN[ins.slot];
+    return normalize({ id: 'ins-' + ins.id + '-' + (now || Date.now()).toString(36), title: ins.title, source: 'insight_flagged', stage: 'active', trigger: tr, origin: 'insight:' + ins.id, lookingFor: ins.experiment || '', created: now || Date.now(), activeSince: now || Date.now() });
+  }
+
   // ---------------------------------------------------------------- lifecycle
   // archiving or pausing a goal pauses its quest (quests only exist for active goals)
   function setStage (goal, stage, now) {
@@ -369,7 +421,7 @@
 
   const api = {
     TYPE, SCOPES, STAGES, STATUSES, PARAMS, WINDOWS, labelFor, normalize, keyOf, toTreatment, fromTreatments,
-    inferTrigger, fromVisits, fromExperiment, merge, dayHit, history, statusOf, summary, detect, questFor, questDone, questWeek, usualBasalMin, progress, setStage, visitPrep,
+    inferTrigger, fromVisits, fromExperiment, merge, dayHit, history, statusOf, summary, detect, questFor, questDone, questWeek, usualBasalMin, progress, dayPeak, metric, AT, concernTrigger, fromInsight, setStage, visitPrep,
     isMeal, isCorrection, isTreat, isBasal,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CGMHubGoals = api;

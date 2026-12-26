@@ -541,13 +541,17 @@
     const ids = cozy ? COZY_IDS : questsFor(k);
     const states = ids.map((id) => questState(id, k, d));
     const nDone = states.filter((s) => s.done).length;
-    add(cozy ? `Cozy quests: ${nDone}/3` : `Quests done: ${nDone}/3`, nDone * (cozy ? 15 : 30), cozy ? '🛋️' : '⚔️');
-    if (nDone === 3) add(cozy ? 'Gentle day, well done' : 'All quests bonus', cozy ? 15 : 30, '🏆');
+    // the old daily quests are gone from the Goals tab (Dec 2026): days before that keep their XP
+    const classic = k < '2026-12-26' || C.S.classicQuests === true;
+    if (classic) {
+      add(cozy ? `Cozy quests: ${nDone}/3` : `Quests done: ${nDone}/3`, nDone * (cozy ? 15 : 30), cozy ? '🛋️' : '⚔️');
+      if (nDone === 3) add(cozy ? 'Gentle day, well done' : 'All quests bonus', cozy ? 15 : 30, '🏆');
+    }
     // 🗺️ journey: chapter rewards, scientist XP, boss quests, care-team prep (journey.js)
     if (window.CGMHubJourney) for (const a of window.CGMHubJourney.awardsFor(k)) add(a.label, a.xp, a.icon);
     // 🎯 goal quests: +20 a day done, +100 for 5 of 7 (goalsui.js)
     if (window.CGMHubGoalsUI) for (const a of window.CGMHubGoalsUI.awardsFor(k)) add(a.label, a.xp, a.icon);
-    { const sd = (G.side || {})[k]; const n = sd ? Object.keys(sd.done).length : 0; if (n) add(`Side quests ×${n}`, Object.values(sd.done).reduce((a, b) => a + b, 0), '✨'); }
+    { const sd = classic && (G.side || {})[k]; const n = sd ? Object.keys(sd.done).length : 0; if (n) add(`Side quests ×${n}`, Object.values(sd.done).reduce((a, b) => a + b, 0), '✨'); }
 
     const xp = items.reduce((s, x) => s + x.xp, 0);
     return { xp, items, d, logged: dayTrs.length > 0, cozy, opened: used('open', k) > 0, tir, quests: ids.map((id, n) => ({ id, ...states[n] })), nDone };
@@ -557,7 +561,8 @@
   let lastSide = { open: [], done: 0, xp: 0 };
   async function compute () {
     const trs = await allTreatments();
-    try { lastSide = sideQuests(); } catch (e) { console.error(e); }
+    // side quests were retired with the old Goals tab (Dec 2026)
+    if (C.S.classicQuests === true || todayKey() < '2026-12-26') { try { lastSide = sideQuests(); } catch (e) { console.error(e); } } else lastSide = { open: [], done: 0, xp: 0 };
     if (!G.quests[todayKey()]) { try { latestNutrient = pickNutrient(trs); } catch (e) { latestNutrient = null; } }
     finishExperimentIfDue();
     if (!G.quests[todayKey()] && window.CGMHubInsights && C.entries.length) {
