@@ -2143,3 +2143,46 @@ body.gq-dataonly .gq-playonly { display: none; }
 .gq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .gq-chips .btn { width: auto; flex: none; min-height: 36px; padding: 4px 12px; border-radius: 999px; font-size: .9rem; }
 .gq-chips .btn.on { background: var(--gq-ink); color: var(--gq-bg); }
+
+/* ---- Lumi's XP Shop + Create Your Buddy ---- */
+.ls-wallet { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 12px; background: #FFF8DD; border: 1.5px solid var(--gq-honey, #FCE28B); font-weight: 700; margin-bottom: 10px; }
+.ls-lv { padding: 2px 10px; border-radius: 999px; background: var(--gq-card, #fff); border: 1px solid var(--gq-line, #EFEAE2); font-size: .85rem; }
+.ls-me { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 16px; background: var(--gq-card, #fff); border: 1px solid var(--gq-line, #EFEAE2); margin-bottom: 12px; }
+.ls-me-mid { flex: 1; min-width: 0; }
+.ls-me-name { font-weight: 700; font-size: 1.1rem; }
+.ls-me-sub { color: var(--gq-sub, #8C7365); font-size: .9rem; margin: 2px 0 8px; }
+.ls-ava { position: relative; width: 96px; height: 96px; flex: none; border-radius: 16px; background: linear-gradient(#EAF5FB, #E9F6EE); }
+.ls-ava.big { width: 180px; height: 180px; margin: 0 auto 6px; }
+.ls-base { position: absolute; inset: 8% 12% 4%; width: 76%; height: 88%; object-fit: contain; font-size: 3rem; display: flex; align-items: center; justify-content: center; }
+.ls-wear { position: absolute; width: 34%; height: 34%; object-fit: contain; font-size: 1.6rem; line-height: 1; text-align: center; }
+.ls-ava.big .ls-wear { font-size: 3rem; }
+.ls-wear.s-head { top: -4%; left: 33%; }
+.ls-wear.s-outfit { top: 52%; left: 33%; }
+.ls-wear.s-held { top: 44%; right: -2%; }
+.ls-camp { position: absolute; left: 2px; bottom: 2px; display: flex; gap: 1px; }
+.ls-campitem { width: 18px; height: 18px; font-size: .9rem; object-fit: contain; }
+.ls-ava.big .ls-campitem { width: 30px; height: 30px; font-size: 1.4rem; }
+.ls-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+.ls-chips .btn { flex: none; width: auto; min-height: 38px; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+.ls-chips .btn.on { background: var(--gq-ink, #5C4033); color: var(--gq-bg, #FAF8F5); }
+.ls-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+.ls-grid.compact { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ls-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 14px; background: var(--gq-card, #fff); border: 1.5px solid var(--gq-line, #EFEAE2); color: var(--gq-ink, #5C4033); font: inherit; cursor: pointer; min-height: 44px; text-align: center; }
+.ls-item.on { border-color: var(--gq-mint, #B8E4C9); background: #F1FAF4; }
+.ls-item.locked { opacity: .6; }
+.ls-item-art { width: 64px; height: 64px; object-fit: contain; font-size: 2.6rem; line-height: 64px; }
+.ls-item.compact .ls-item-art { width: 48px; height: 48px; font-size: 2rem; line-height: 48px; }
+.ls-item-name { font-weight: 700; font-size: .95rem; }
+.ls-item.compact .ls-item-name { font-size: .8rem; }
+.ls-item-sub { color: var(--gq-sub, #8C7365); font-size: .8rem; }
+.ls-price { padding: 2px 10px; border-radius: 999px; background: var(--gq-bg, #FAF8F5); border: 1px solid var(--gq-line, #EFEAE2); font-size: .8rem; font-weight: 700; }
+.ls-price.can { background: var(--gq-honey, #FCE28B); border-color: var(--gq-honey, #FCE28B); }
+.ls-price.short { color: var(--gq-sub, #8C7365); }
+.ls-perk { cursor: default; }
+.ls-perk .btn { margin-top: 4px; min-height: 40px; }
+.ls-perk input[type="checkbox"] { width: 24px; height: 24px; margin-top: 4px; }
+.ls-prev { text-align: center; margin-bottom: 8px; }
+.ls-tabs { display: flex; width: 100%; margin: 8px 0 10px; }
+.ls-tabs .btn { flex: 1; }
+.ls-sheet .gq-big { margin-top: 6px; }
+body.gq-dataonly .ls-ava, body.gq-dataonly .ls-me { display: none; }

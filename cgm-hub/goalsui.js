@@ -179,13 +179,19 @@
     f.textContent = '';
     f.appendChild(imgOr('lumi-thumbs', '✨', 'gq-foot-img'));
     const mid = el('div', 'gq-foot-mid');
-    mid.appendChild(el('div', 'gq-foot-lv', 'Lumi · Level ' + L));
+    const LS = window.CGMHubLumiShop, bn = LS && LS.get ? LS.get().name : 'Lumi';
+    mid.appendChild(el('div', 'gq-foot-lv', bn + ' · Level ' + L));
     const bar = el('div', 'gq-foot-bar'); const fill = el('span'); fill.style.width = Math.min(100, (cur / need) * 100) + '%'; bar.appendChild(fill); mid.appendChild(bar);
     mid.appendChild(el('div', 'gq-foot-xp', cur.toLocaleString() + ' / ' + need.toLocaleString() + ' XP' + (s.streak ? ' · 🔥 ' + s.streak : '')));
     f.appendChild(mid);
     f.appendChild(btn('Shop & Customize 🎒', 'slim', openShop));
   }
-  function openShop () { $('gq-hub').hidden = true; $('gq-shop').hidden = false; window.scrollTo(0, 0); if (window.CGMHubGame) window.CGMHubGame.render(); }
+  function openShop () {
+    $('gq-hub').hidden = true; $('gq-shop').hidden = false; window.scrollTo(0, 0);
+    if (window.CGMHubGame) window.CGMHubGame.render();
+    const LS = window.CGMHubLumiShop;
+    if (LS && LS.render) { LS.render(); if (!LS.get().made) LS.openCreator(); }
+  }
   function closeShop () { $('gq-shop').hidden = true; $('gq-hub').hidden = false; window.scrollTo(0, 0); }
 
   // ---------------------------------------------------------------- manage: everything, by stage
