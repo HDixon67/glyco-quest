@@ -264,4 +264,34 @@ describe('Glyco Quest goals (goals.js)', function () {
       assert.strictEqual(G.usualBasalMin([dose(25, 22, 0)], NOW), null);
     });
   });
+
+  describe('card number, appointment form, insights', function () {
+    it('highs: average daily peak last week vs the week before', function () {
+      const g = G.normalize({ trigger: { scope: 'time_window', direction: 'higher', window: 'morning' } });
+      const s = flat(13, 26);
+      for (let d = 13; d <= 19; d++) spike(s, at(d, 7), at(d, 8), 300);
+      for (let d = 20; d <= 26; d++) spike(s, at(d, 7), at(d, 8), 200);
+      const h = G.history(g, s, [], LO, HI, NOW, 14);
+      const m = G.metric(g, h, s, [], NOW);
+      assert.deepStrictEqual([m.kind, Math.round(m.from), Math.round(m.to)], ['peak', 300, 200]);
+    });
+    it('lows: days with a low this week, or quiet days since the last one', function () {
+      const g = G.normalize({ trigger: { scope: 'overnight', direction: 'lower' } });
+      const hist = (p) => p.split('').map((c, i) => ({ day: i, hit: c === 'x' ? true : c === '.' ? false : null }));
+      assert.deepStrictEqual(G.metric(g, hist('..x.....x.....'), [], [], NOW), { kind: 'lows', n: 1, days: 7 });
+      assert.deepStrictEqual(G.metric(g, hist('..x..x........'), [], [], NOW), { kind: 'lows', n: 0, days: 8 });
+    });
+    it('"Blood glucose at After breakfast is consistently Higher" → highs after breakfast', function () {
+      const tr = G.concernTrigger('after_breakfast', 'higher');
+      assert.deepStrictEqual(tr, { direction: 'higher', scope: 'post_meal', window: 'breakfast' });
+      assert.strictEqual(G.labelFor(tr), 'Highs after breakfast');
+      assert.strictEqual(G.labelFor(G.concernTrigger('overnight', 'lower')), 'Overnight lows');
+      assert.strictEqual(G.concernTrigger('nonsense', 'lower').scope, 'other');
+    });
+    it('an Insights pattern becomes an active goal with its slot', function () {
+      const g = G.fromInsight({ id: 'meallows', title: 'Lows after lunch', slot: 'lunch', experiment: 'Keep a snack ready' }, NOW);
+      assert.deepStrictEqual([g.stage, g.trigger.scope, g.trigger.direction, g.trigger.window, g.origin], ['active', 'post_meal', 'lower', 'lunch', 'insight:meallows']);
+      assert.strictEqual(G.questFor(g).title, 'Keep a snack ready 2–3 h after lunch');
+    });
+  });
 });

@@ -723,15 +723,14 @@
     return E[ins.id] || '';
   }
 
-  // "Start this 7-day experiment" (game.js tracks it)
+  // "🎯 Make it a goal": the pattern becomes a goal with a quest on the Goals tab (goalsui.js)
   function expButton (ins) {
-    const G = window.CGMHubGame;
-    const cur = G && G.experiment;
-    const running = cur && !cur.finished && cur.id === ins.id;
-    const b = el('button', 'btn slim exp-btn' + (running ? '' : ' primary'), running ? '🧪 Running: open it' : '🧪 Start this 7-day experiment');
+    const GU = window.CGMHubGoalsUI;
+    const have = GU && GU.goalFor(ins);
+    const b = el('button', 'btn slim exp-btn' + (have ? '' : ' primary'), have ? '🎯 It’s a goal: open it' : '🎯 Make it a goal');
     b.type = 'button';
-    b.addEventListener('click', (e) => { e.stopPropagation(); if (window.CGMHubBrief) window.CGMHubBrief.close(); if (G) G.startExperiment(ins); });
-    if (!G) b.hidden = true;
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (window.CGMHubBrief) window.CGMHubBrief.close(); if (GU) GU.fromInsight(ins); });
+    if (!GU) b.hidden = true;
     return b;
   }
   function dotRow (dots, ins) {
