@@ -2058,3 +2058,9 @@ body.gq-dataonly .gq-playonly { display: none; }
 .gq-sheet .sheet-head .link { background: transparent; border: 0; color: var(--gq-ink); }
 .gq-sugg .gq-acts { display: grid; grid-template-columns: 1fr 1fr; }
 .gq-sugg .gq-acts .btn { min-height: 44px; white-space: nowrap; }
+
+/* 📷 photo chooser (photopick.js) */
+.photo-pick { z-index: 1200; }
+.photo-pick-card { display: flex; flex-direction: column; gap: 10px; max-width: 360px; margin: auto auto 16px; }
+.photo-pick-card .btn { min-height: 52px; font-size: 1.05rem; }
+.photo-pick-card .link { min-height: 44px; }

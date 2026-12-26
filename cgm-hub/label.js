@@ -196,8 +196,10 @@
   function open (opts) {
     ensure();
     onAdd = (opts && opts.onAdd) || null;
-    picker.click();
+    pickPhoto();
   }
+  // camera or gallery (photopick.js), falling back to the plain file picker
+  function pickPhoto () { if (window.CGMHubPhoto) window.CGMHubPhoto.pick(run); else picker.click(); }
   async function run (file) {
     const c = card('🧾 Reading the label…');
     const prev = el('img', 'label-prev'); prev.alt = 'Your photo'; prev.src = URL.createObjectURL(file); c.appendChild(prev);
@@ -253,7 +255,7 @@
     box.appendChild(keepLab);
     const msg = el('p', 'small warn'); box.appendChild(msg);
     const btns = el('div', 'btn-row');
-    const again = el('button', 'btn', '📷 Another photo'); again.type = 'button'; again.addEventListener('click', () => picker.click());
+    const again = el('button', 'btn', '📷 Another photo'); again.type = 'button'; again.addEventListener('click', pickPhoto);
     const add = el('button', 'btn primary', 'Add to meal'); add.type = 'button'; add.id = 'label-add';
     add.addEventListener('click', () => {
       const g = Number(inp.servingG.value);
