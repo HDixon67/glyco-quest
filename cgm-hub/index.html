@@ -407,14 +407,28 @@
           </div>
 
           <div data-logpanel="alcohol" hidden>
+            <div class="alc-mine" id="alc-mine" hidden></div>
             <div class="chips" id="alc-types" role="group" aria-label="Type of drink"></div>
+            <details class="alc-add">
+              <summary>＋ Save a drink you have often</summary>
+              <button class="btn" id="alc-scan" type="button">📷 Scan the can</button>
+              <div class="muted small" id="alc-scanned" hidden></div>
+              <label class="field"><span>Name</span><input type="text" id="alc-new-name" maxlength="40" placeholder="e.g. Dillon’s Gin Cocktail"></label>
+              <div class="grid2">
+                <label class="field"><span>Carbs per can (g)</span><input type="number" inputmode="decimal" id="alc-new-carbs" min="0" step="0.5" placeholder="from the label"></label>
+                <label class="field"><span>Type</span><select id="alc-new-type"></select></label>
+              </div>
+              <label class="field"><span>Size (optional)</span><input type="text" id="alc-new-serv" maxlength="30" placeholder="e.g. 355 ml can"></label>
+              <div class="alc-add-btns"><button class="btn primary" id="alc-new-save" type="button">Save to My drinks</button><button class="link small" id="alc-new-del" type="button">Remove the picked drink</button></div>
+            </details>
             <div class="alc-count"><span>How many</span>
               <button class="btn" id="alc-minus" type="button" aria-label="One fewer">−</button><b id="alc-count" aria-live="polite">1</b><button class="btn" id="alc-plus" type="button" aria-label="One more">+</button>
             </div>
+            <label class="field"><span>Carbs (g, optional)</span><input type="number" inputmode="decimal" id="alc-carbs" min="0" step="1" placeholder="0 if none or unsure"></label>
+            <p class="muted small" id="alc-carb-hint"></p>
             <label class="field"><span>When</span><input type="datetime-local" id="alc-time"></label>
             <button class="btn primary" id="alc-save" type="button">Save</button>
             <div class="notice" id="alc-msg" hidden></div>
-            <p class="muted small">Drinks aren’t counted as carbs, so they never change your bolus. If you dose for a sugary drink, log it in Food &amp; Bolus too.</p>
             <div id="alc-recent"></div>
           </div>
 

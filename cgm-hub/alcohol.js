@@ -1,7 +1,8 @@
 /* Glyco Quest: 🍷 alcohol. Log drinks, see what your glucose did for the 24 h after, and get a bedtime
  * reminder on nights you drank (alcohol can drop you many hours later, often overnight).
- * Drinks are saved as a Nightscout Note { alcohol: { type, drinks } } with no carbs, so they never change
- * carbs on board or a bolus. Pure helpers are exported for tests (tests/cgmhub.alcohol.test.js). */
+ * A drink with no carbs is saved as a Nightscout Note { alcohol: { type, drinks } }. A drink with carbs (a saved
+ * drink like a canned cocktail, or the carbs box) goes through Food & Bolus instead, so the carbs, any insulin
+ * and the drink are ONE log { carbs, insulin?, alcohol: { type, drinks, name } } and the calculator sees the carbs. Pure helpers are exported for tests (tests/cgmhub.alcohol.test.js). */
 (function (root) {
   'use strict';
   const MIN = 60000, HOUR = 60 * MIN;
@@ -58,7 +59,27 @@
     return at > now ? at : null;
   }
 
-  const api = { TYPES, typeOf, AFTER, drinksOf, isAlcohol, drinksIn, nudge, after, bedtimeAt };
+  // carbs for `count` of a saved drink (carbs per can / serving), rounded to whole grams
+  const carbsFor = (drink, count) => (drink && Number(drink.carbs) > 0 ? Math.round(Number(drink.carbs) * (Number(count) || 1)) : 0);
+  // the food line for Food & Bolus: "2 × Dillon's Gin Cocktail" / "1 × Cider / cooler"
+  const foodName = (name, count) => (Number(count) > 1 ? count + ' × ' : '') + String(name || 'Drink').slice(0, 60);
+  // put the drink on the Food & Bolus log it belongs to: only a log with carbs whose note names the drink
+  function attach (t, pending) {
+    if (!pending || !(Number(t.carbs) > 0)) return false;
+    if (!String(t.notes || '').toLowerCase().includes(String(pending.name).toLowerCase())) return false;
+    t.alcohol = { type: pending.type, drinks: pending.drinks, name: pending.name };
+    return true;
+  }
+  // saved drinks list: newest first, one per name, at most 30
+  function addDrink (list, d) {
+    const name = String(d.name || '').trim().slice(0, 40);
+    if (!name || !(Number(d.carbs) >= 0)) return list || [];
+    const item = { name, type: TYPES.some((x) => x[0] === d.type) ? d.type : 'cider', carbs: Math.round(Number(d.carbs) * 10) / 10, serv: String(d.serv || '').slice(0, 30) };
+    if (d.code) item.code = String(d.code);
+    return [item].concat((list || []).filter((x) => x.name.toLowerCase() !== name.toLowerCase())).slice(0, 30);
+  }
+
+  const api = { TYPES, typeOf, AFTER, drinksOf, isAlcohol, drinksIn, nudge, after, bedtimeAt, carbsFor, foodName, attach, addDrink };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.CGMHubAlcohol = api;
 
@@ -68,18 +89,44 @@
   const { $, el } = C;
   const NUDGE_KEY = 'gq.alc.nudge.v1';
   let pick = 'beer', count = 1;
+  let mine = null; // the saved drink picked (or null for a plain type)
+  let carbsTyped = false; // you typed in the carbs box, so stop filling it from the saved drink
+  const myDrinks = () => (Array.isArray(C.S.myDrinks) ? C.S.myDrinks : []);
 
   function renderPick () {
     const box = $('alc-types'); if (!box) return;
     box.textContent = '';
+    const mb = $('alc-mine');
+    if (mb) {
+      mb.textContent = '';
+      const list = myDrinks();
+      mb.hidden = !list.length;
+      if (list.length) mb.appendChild(el('div', 'small b', 'My drinks'));
+      const row = el('div', 'chips'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'My drinks');
+      for (const d of list) {
+        const on = mine && mine.name === d.name;
+        const b = el('button', 'chip' + (on ? ' on' : ''), typeOf(d.type)[1] + ' ' + d.name + (d.carbs > 0 ? ' · ' + d.carbs + ' g' : ''));
+        b.type = 'button'; b.setAttribute('aria-pressed', String(!!on));
+        b.addEventListener('click', () => { mine = on ? null : d; if (mine) pick = d.type; carbsTyped = false; renderPick(); });
+        row.appendChild(b);
+      }
+      mb.appendChild(row);
+    }
     for (const [k, ic, label] of TYPES) {
-      const b = el('button', 'chip' + (k === pick ? ' on' : ''), ic + ' ' + label);
-      b.type = 'button'; b.setAttribute('aria-pressed', String(k === pick));
-      b.addEventListener('click', () => { pick = k; renderPick(); });
+      const on = !mine && k === pick;
+      const b = el('button', 'chip' + (on ? ' on' : ''), ic + ' ' + label);
+      b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+      b.addEventListener('click', () => { pick = k; if (mine) { mine = null; carbsTyped = false; } renderPick(); });
       box.appendChild(b);
     }
     $('alc-count').textContent = String(count);
-    $('alc-save').textContent = 'Save ' + count + ' ' + typeOf(pick)[2].toLowerCase().replace(/ \/.*$/, '') + (count === 1 ? '' : count > 1 && pick !== 'wine' && pick !== 'bubbly' ? 's' : '');
+    const cb = $('alc-carbs');
+    if (cb && !carbsTyped) cb.value = mine && mine.carbs > 0 ? carbsFor(mine, count) : '';
+    const carbs = cb ? Number(cb.value) || 0 : 0;
+    const what = mine ? mine.name : typeOf(pick)[2].toLowerCase().replace(/ \/.*$/, '') + (count === 1 ? '' : count > 1 && pick !== 'wine' && pick !== 'bubbly' ? 's' : '');
+    $('alc-save').textContent = carbs > 0 ? 'Next: carbs + bolus →' : 'Save ' + count + ' ' + what;
+    const hint = $('alc-carb-hint');
+    if (hint) hint.textContent = carbs > 0 ? 'Opens Food & Bolus with ' + carbs + ' g so the calculator can work out a dose. One Save logs the drink, the carbs and any insulin together.' : 'No carbs: saved as a drink only, so it never changes your bolus.';
   }
 
   const fmtH = (h) => (h < 1 ? Math.round(h * 60) + ' min' : (Math.round(h * 10) / 10) + ' h');
@@ -102,7 +149,7 @@
   async function loadPast () {
     if (C.S.demo) return;
     try {
-      const raw = await C.apiGet('/api/v1/treatments.json', { 'find[eventType]': 'Note', 'find[created_at][$gte]': new Date(Date.now() - 14 * 24 * HOUR).toISOString(), count: '1000' });
+      const raw = await C.apiGet('/api/v1/treatments.json', { 'find[created_at][$gte]': new Date(Date.now() - 14 * 24 * HOUR).toISOString(), count: '1000' });
       past = C.normTreatments(raw).filter(isAlcohol);
       renderRecent(true);
     } catch (e) { /* offline: show what's in memory */ }
@@ -118,9 +165,10 @@
     const ul = el('ul', 'ob-list');
     for (const t of list) {
       const ty = typeOf(t.raw.alcohol.type);
+      const nm = t.raw.alcohol.name ? t.raw.alcohol.name : ty[2];
       const li = el('li', 'lows-item');
       li.appendChild(el('span', 'mm-time', new Date(t.t).toLocaleDateString([], { weekday: 'short' }) + ' ' + C.clockTime(t.t)));
-      li.appendChild(el('span', 'grow', ty[1] + ' ' + drinksOf(t) + ' × ' + ty[2] + ' · ' + summary(t)));
+      li.appendChild(el('span', 'grow', ty[1] + ' ' + drinksOf(t) + ' × ' + nm + (t.carbs > 0 ? ' (' + Math.round(t.carbs) + ' g' + (t.insulin > 0 ? ', ' + t.insulin + ' u' : '') + ')' : '') + ' · ' + summary(t)));
       li.tabIndex = 0; li.setAttribute('role', 'button');
       li.addEventListener('click', () => chart(t)); li.addEventListener('keydown', (e) => { if (e.key === 'Enter') chart(t); });
       ul.appendChild(li);
@@ -128,14 +176,44 @@
     box.appendChild(ul);
   }
 
-  function open () { pick = (C.S.alcType && typeOf(C.S.alcType)[0] !== 'other') ? C.S.alcType : pick; count = 1; $('alc-time').value = C.toLocalInput(new Date()); renderPick(); renderRecent(); }
+  function open () {
+    pick = (C.S.alcType && typeOf(C.S.alcType)[0] !== 'other') ? C.S.alcType : pick; count = 1; carbsTyped = false;
+    mine = C.S.alcMine ? myDrinks().find((d) => d.name === C.S.alcMine) || null : null;
+    $('alc-time').value = C.toLocalInput(new Date()); renderPick(); renderRecent();
+  }
+
+  // a drink with carbs: hand it to Food & Bolus (the calculator suggests a dose; one Save logs it all)
+  let pending = null;
+  function toFoodBolus (when, carbs) {
+    const F = root.CGMHubFeatures, H = root.CGMHubLogHub;
+    if (!F || !F.addFood || !H) { C.showMsg('alc-msg', 'Food & Bolus isn’t ready. Try again in a moment.', 'warn'); return; }
+    const name = mine ? mine.name : typeOf(pick)[2];
+    pending = { type: pick, drinks: count, name, at: when.getTime(), until: Date.now() + 60 * MIN };
+    C.S.alcType = pick; C.S.alcMine = mine ? mine.name : ''; if (C.saveSettings) C.saveSettings();
+    H.openSheet('food');
+    F.addFood({ name: foodName(name, count), fixed: true, totalCarbs: carbs, fiberG: 0 });
+    if ($('log-time')) $('log-time').value = C.toLocalInput(when);
+    C.showMsg('log-msg', typeOf(pick)[1] + ' ' + foodName(name, count) + ' added (' + carbs + ' g). Check the dose, then Save once to log the drink, carbs and insulin together. Alcohol can drop you hours later, so ask your care team how to dose for sugary drinks.', 'ok');
+  }
+  C.hooks.beforeLogSave.push((t) => {
+    if (pending && pending.until < Date.now()) pending = null;
+    if (pending && !t._block && attach(t, pending)) pending.attached = true;
+  });
+  C.hooks.logSaved.push(() => {
+    if (!pending || !pending.attached) return;
+    const at = pending.at; pending = null;
+    phoneReminder(at); renderNudge(); renderRecent(true);
+  });
 
   async function save () {
     const when = $('alc-time').value ? new Date($('alc-time').value) : new Date();
     const ty = typeOf(pick);
+    const carbs = Number($('alc-carbs') && $('alc-carbs').value) || 0;
+    if (carbs > 200) { C.showMsg('alc-msg', 'That’s over 200 g of carbs. Please double-check the number.', 'warn'); return; }
+    if (carbs > 0) { toFoodBolus(when, carbs); return; }
     try {
-      await C.apiPostTreatment({ eventType: 'Note', created_at: when.toISOString(), enteredBy: 'CGM Hub', notes: ty[1] + ' Alcohol: ' + count + ' × ' + ty[2], alcohol: { type: pick, drinks: count } });
-      C.S.alcType = pick; if (C.saveSettings) C.saveSettings();
+      await C.apiPostTreatment({ eventType: 'Note', created_at: when.toISOString(), enteredBy: 'CGM Hub', notes: ty[1] + ' Alcohol: ' + count + ' × ' + (mine ? mine.name : ty[2]), alcohol: Object.assign({ type: pick, drinks: count }, mine ? { name: mine.name } : {}) });
+      C.S.alcType = pick; C.S.alcMine = mine ? mine.name : ''; if (C.saveSettings) C.saveSettings();
       phoneReminder(when.getTime());
       C.showMsg('alc-msg', '✅ Saved. Alcohol can lower your glucose for up to 24 h, so watch tonight and tomorrow morning.' + (C.S.demo ? ' (demo only)' : ''), 'ok');
       await C.refresh(false);
@@ -171,6 +249,48 @@
     $('alc-minus').addEventListener('click', () => { count = Math.max(1, count - 1); renderPick(); });
     $('alc-plus').addEventListener('click', () => { count = Math.min(20, count + 1); renderPick(); });
     $('alc-save').addEventListener('click', save);
+    $('alc-carbs').addEventListener('input', () => { carbsTyped = true; renderPick(); });
+    // ＋ save a drink you have often (scan the can, or type it from the label)
+    const pickType = $('alc-new-type');
+    for (const [k, ic, label] of TYPES) { const o = document.createElement('option'); o.value = k; o.textContent = ic + ' ' + label; pickType.appendChild(o); }
+    pickType.value = 'cider';
+    let scannedCode = null;
+    $('alc-scan').addEventListener('click', () => {
+      const F = root.CGMHubFeatures;
+      if (!F || !F.openScanner) return;
+      F.openScanner((item) => {
+        const u = (item.units && item.units[item.unit]) || { label: '100 ml', g: 100 };
+        const N = root.CGMHubNutrition;
+        const per = N ? N.scaled(item.n100 || {}, u.g) : {};
+        const carbs = Math.round((per.carbs || 0) * 10) / 10;
+        scannedCode = item.code || null;
+        $('alc-new-name').value = String(item.name || '').slice(0, 40);
+        $('alc-new-carbs').value = carbs || '';
+        $('alc-new-serv').value = u.label.replace(/^1 serving \((.*)\)$/, '$1').slice(0, 30);
+        const box = $('alc-scanned'); box.hidden = false;
+        box.textContent = carbs > 0 ? '✅ Found' + (item.brand ? ' · ' + item.brand : '') + ' · ' + carbs + ' g carbs per ' + u.label + '. Check it against the can, then save.'
+          : '📷 Found it, but the database has no carbs for it. Type the carbs per can from the label.';
+        document.querySelector('.alc-add').open = true;
+        if (!(carbs > 0)) $('alc-new-carbs').focus();
+      });
+    });
+    $('alc-new-save').addEventListener('click', () => {
+      const name = $('alc-new-name').value.trim(), carbs = $('alc-new-carbs').value;
+      if (!name) { $('alc-new-name').focus(); return; }
+      if (carbs === '' || !(Number(carbs) >= 0) || Number(carbs) > 150) { $('alc-new-carbs').focus(); return; }
+      C.S.myDrinks = addDrink(myDrinks(), { name, type: pickType.value, carbs: Number(carbs), serv: $('alc-new-serv').value, code: scannedCode });
+      if (C.saveSettings) C.saveSettings();
+      mine = myDrinks()[0]; pick = mine.type; carbsTyped = false; scannedCode = null;
+      $('alc-new-name').value = ''; $('alc-new-carbs').value = ''; $('alc-new-serv').value = ''; $('alc-scanned').hidden = true;
+      document.querySelector('.alc-add').open = false;
+      renderPick();
+    });
+    $('alc-new-del').addEventListener('click', () => {
+      if (!mine) { C.showMsg('alc-msg', 'Pick one of My drinks first, then tap Remove.', 'warn'); return; }
+      if (!confirm('Remove “' + mine.name + '” from My drinks? Logs you already saved stay.')) return;
+      C.S.myDrinks = myDrinks().filter((d) => d.name !== mine.name); if (C.saveSettings) C.saveSettings();
+      mine = null; carbsTyped = false; renderPick();
+    });
     $('alc-nudge-ok').addEventListener('click', () => {
       const n = nudge(C.treatments, Date.now(), 0); if (n) localStorage.setItem(NUDGE_KEY, String(n.last));
       if (Recheck && Recheck.cancelBedtime) Recheck.cancelBedtime().catch(() => {});

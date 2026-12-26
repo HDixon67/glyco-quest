@@ -1974,6 +1974,11 @@ div.ix-rank-row { cursor: default; }
 
 /* 🍷 Alcohol */
 .trb-alc rect { fill: #8e4a6b; }
+.alc-mine { margin: 0 0 10px; }
+.alc-mine .chips { margin-top: 6px; }
+.alc-add { margin: 10px 0; }
+.alc-add summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.alc-add-btns { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .alc-count { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-weight: 700; }
 .alc-count > span { white-space: nowrap; }
 .alc-count .btn { flex: none; width: 52px; min-width: 44px; min-height: 44px; padding: 0; font-size: 1.2rem; }
