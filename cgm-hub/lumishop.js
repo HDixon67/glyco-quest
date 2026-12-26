@@ -42,9 +42,9 @@
   const SLOTS = ['head', 'face', 'outfit', 'held'];
   const SLOT_NAME = { head: 'Head', face: 'Face', outfit: 'Neck & back', held: 'Hand', camp: 'Camp' };
   // items with a full-size "paper doll" layer drawn on the same canvas as lumi-base (img/layer-<id>.webp)
-  const LAYERS = ['starlight-cape', 'scarf', 'headphones', 'crown', 'shades', 'wand'];
+  const LAYERS = ['starlight-cape', 'raincoat', 'scarf', 'headphones', 'crown', 'shades', 'wand', 'lantern', 'juice-box'];
   const Z = { outfit: 3, head: 4, face: 6, held: 7 };
-  const ZI = { 'starlight-cape': 1, crown: 5 };
+  const ZI = { crown: 5 };
   // shop categories and wardrobe tabs group the smaller slots
   const GROUP = { head: 'head', face: 'face', outfit: 'outfit', held: 'held', camp: 'camp' };
   const CATS = [['all', 'All'], ['head', '🎩 Head'], ['face', '👓 Face'], ['outfit', '🧣 Neck & back'], ['held', '🪄 Hand'], ['camp', '⛺ Camp'], ['perks', '❄️ Perks']];
